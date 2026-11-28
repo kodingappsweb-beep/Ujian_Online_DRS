@@ -547,19 +547,35 @@ function _buatShimRun(baseUrl) {
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify({ fn: prop, args: args })
           })
-          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status + " dari server Apps Script"); return r.json(); })
-          .then(function (data) {
-            if (data && data.__error) {
-              const err = new Error(data.__error);
-              if (state.gagal) state.gagal(err); else console.error(err);
-            } else if (state.sukses) {
-              state.sukses(data);
-            }
+          .then(function (r) {
+            return r.text().then(function (txt) {
+              let data = null;
+              try { data = JSON.parse(txt); } catch (parseErr) { data = null; }
+              if (data === null) {
+                const potongan = String(txt || "").replace(/\s+/g, " ").slice(0, 180);
+                throw new Error(
+                  "Server tidak mengembalikan JSON (HTTP " + r.status + ")" +
+                  (potongan ? ". Cuplikan: " + potongan : ". Respons kosong.") +
+                  " Penyebab umum: Code.gs lama belum di-deploy versi baru, atau URL masih /dev."
+                );
+              }
+              if (!r.ok && !(data && data.__error)) {
+                throw new Error("HTTP " + r.status + " dari server Apps Script");
+              }
+              if (data && data.__error) {
+                const err = new Error(data.__error);
+                if (state.gagal) state.gagal(err); else console.error(err);
+                return;
+              }
+              if (state.sukses) state.sukses(data);
+            });
           })
           .catch(function (err) {
             const detail = new Error(
               "Gagal menjangkau " + baseUrl + " (" + (err && err.message ? err.message : err) + "). " +
-              "Kemungkinan: URL /exec salah, deployment belum berakses Anyone, atau Code.gs belum di-deploy versi baru."
+              "Cek: (1) Who has access = Anyone (bukan hanya 'Anyone with a Google account'); " +
+              "(2) URL akhiran /exec, bukan /dev; " +
+              "(3) Code.gs terbaru sudah Manage deployments → Edit → New version → Deploy."
             );
             if (state.gagal) state.gagal(detail); else console.error(detail);
           });
@@ -599,14 +615,23 @@ function ujiKoneksiBackend() {
   })
   .then(function (r) {
     return r.text().then(function (txt) {
-      if (r.ok) {
-        out.textContent = "OK (" + r.status + ") — backend merespons. Silakan login; kalau ditolak, cek username/password/token.";
+      let data = null;
+      try { data = JSON.parse(txt); } catch (e) { data = null; }
+      if (data && data.__error) {
+        out.textContent = "Terhubung ke Google, tetapi fungsi backend merespons error: " +
+          data.__error + " → buka editor Apps Script, perbaiki Code.gs, lalu Manage deployments → Edit → New version → Deploy.";
+      } else if (data) {
+        out.textContent = "OK (" + r.status + ") — backend merespons data. Silakan login; kalau ditolak, cek username/password/token.";
       } else if (r.status === 404) {
         out.textContent = "HTTP 404 dari Google: deployment web app tidak terbit / terhapus / URL salah salin. Buat ulang: Deploy → New deployment → Web app (Execute as Me, Who has access Anyone), salin URL /exec baru.";
       } else if (r.status === 401 || r.status === 403) {
-        out.textContent = "HTTP " + r.status + " akses ditolak: ubah Who has access menjadi Anyone di Manage deployments → Edit → New version → Deploy.";
+        out.textContent = "HTTP " + r.status + " akses ditolak: ubah Who has access menjadi Anyone (bukan hanya 'Anyone with a Google account') di Manage deployments → Edit → New version → Deploy.";
+      } else if (/accounts\.google\.com|Sign in to|Masuk ke|login/i.test(txt || "")) {
+        out.textContent = "Responsnya halaman login Google: deployment belum diakses publik. Set Who has access = Anyone, lalu Manage deployments → Edit → New version → Deploy. Jangan pakai URL /dev (hanya muncul di editor).";
       } else {
-        out.textContent = "Server merespons HTTP " + r.status + ". Cuplikan: " + txt.slice(0, 150);
+        out.textContent = "Server merespons HTTP " + r.status + " tetapi bukan JSON backend. Cuplikan: " +
+          String(txt || "").replace(/\s+/g, " ").slice(0, 150) +
+          " → pastikan Code.gs terbaru (v2.2) sudah di-deploy versi baru: Manage deployments → Edit → New version.";
       }
     });
   })
@@ -614,7 +639,11 @@ function ujiKoneksiBackend() {
     fetch(url, { method: "GET", mode: "no-cors", cache: "no-store" })
       .then(function () {
         out.textContent =
-          "Jaringan sampai ke Google tetapi respons diblokir browser (CORS/akses). Pastikan: (1) Who has access = Anyone; (2) URL berakhiran /exec (bukan /dev); (3) Code.gs terbaru sudah di-deploy versi baru (Manage deployments → Edit → New version).";
+          "Request ke Google terkirim tetapi respons JSON tidak terbaca browser. Periksa berurutan: " +
+          "(1) Who has access = Anyone (bukan hanya 'Anyone with a Google account'); " +
+          "(2) URL berakhiran /exec, bukan /dev; " +
+          "(3) Code.gs terbaru sudah di-deploy: Manage deployments → Edit → New version → Deploy (tanpa ini, perubahan Code.gs tidak aktif); " +
+          "(4) buka URL /exec langsung di tab incognito — harus muncul teks 'CBT Backend v2.2 aktif'; kalau muncul halaman login Google atau 404, deployment-nya yang belum benar.";
       })
       .catch(function () {
         out.textContent =
@@ -953,11 +982,14 @@ function hapusPilihanGambarSoal() {
       .withFailureHandler(function(err) {
         btn.innerText = "MASUK";
         btn.disabled = false;
-        const dasar = String((err && err.message) || err || err);
+        const dasar = String((err && err.message) || err || "");
         const pesan = dasar.indexOf("belum dikonfigurasi") >= 0
           ? dasar
           : "Gagal menghubungkan server ujian: " + dasar +
-            "\nPastikan GAS_WEB_APP_URL terisi, deployment berakses Anyone, dan Code.gs sudah di-deploy ulang versi terbaru.";
+            "\nCek berurutan: (1) GAS_WEB_APP_URL terisi dengan URL akhiran /exec; " +
+            "(2) deployment Who has access = Anyone (bukan hanya 'Anyone with a Google account'); " +
+            "(3) Code.gs terbaru sudah Manage deployments → Edit → New version → Deploy; " +
+            "(4) buka URL /exec di tab incognito — harus muncul teks 'CBT Backend v2.2 aktif'; kalau halaman login Google/404 yang muncul, deployment-nya yang belum benar.";
         tampilkanPesanLogin(pesan);
         alert(pesan);
       })
