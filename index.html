@@ -18,6 +18,17 @@
     .bantuan-rumus { font-size:.82rem; }
     .bantuan-rumus code { background:#eef2f7; padding:1px 5px; border-radius:4px; }
     .katex { font-size: 1.05em; }
+    /* Blok opsi di form soal (teks + gambar) */
+    .opsi-blok { border:1px solid #dee2e6; border-radius:.5rem; padding:.5rem .6rem; height:100%; background:#fff; }
+    .opsi-blok .form-label { margin-bottom:.25rem; }
+    .opsi-gambar-preview { max-height:70px; max-width:100%; object-fit:contain; border:1px solid #dee2e6; border-radius:.35rem; padding:2px; background:#fff; }
+    /* Sorotan kartu form saat mode edit */
+    .form-edit-highlight { animation: sorotForm 1.6s ease-out 2; border-color:#ffc107 !important; }
+    @keyframes sorotForm {
+      0%   { box-shadow: 0 0 0 0 rgba(255,193,7,.85); }
+      70%  { box-shadow: 0 0 0 10px rgba(255,193,7,0); }
+      100% { box-shadow: 0 0 0 0 rgba(255,193,7,0); }
+    }
   </style>
   <style>
     body { background-color: #f8f9fc; font-family: 'Arial', sans-serif; min-height: 100vh; }
@@ -60,6 +71,7 @@
   border: 2px solid #198754; /* Border Hijau agar tahu nomor aktif ini sudah ada isinya */
 }
     .img-soal { max-width: 100%; height: auto; max-height: 250px; object-fit: contain; display: block; margin: 10px 0; }
+    .img-opsi { max-width: 100%; height: auto; max-height: 160px; object-fit: contain; display: block; border:1px solid #dee2e6; border-radius:.35rem; padding:2px; background:#fff; }
     
     /* ========== PERBAIKAN TAMPILAN MOBILE SIDEBAR ========== */
     .btn-toggle-sidebar { display: none; }
@@ -147,7 +159,6 @@
             <input type="text" id="login-token" class="form-control" placeholder="Masukkan token">
           </div>
           <div id="login-banner" class="alert alert-warning py-2 small mb-2 d-none text-start" role="alert"></div>
-          <button type="button" class="btn btn-outline-secondary btn-sm w-100 mb-2" id="btn-tes-koneksi" onclick="ujiKoneksiBackend()">Tes Koneksi ke Server (Apps Script)</button>
           <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="btn-login-submit">MASUK</button>
         </form>
       </div>
@@ -235,10 +246,21 @@
             </div>
             
             <div class="card p-3 shadow-sm">
-              <div class="d-flex flex-column flex-md-row justify-content-between gap-2 mb-3">
-                <input type="text" id="cari-user" class="form-control w-50" placeholder="Cari berdasarkan nama..." onkeyup="renderUserList()">
-                <button class="btn btn-primary btn-sm px-3" onclick="cetakSemuaKartu()"><i class="bi bi-printer-fill"></i> Cetak Semua Kartu Ujian</button>
+              <div class="row g-2 align-items-center mb-2">
+                <div class="col-md-4">
+                  <input type="text" id="cari-user" class="form-control" placeholder="Cari nama atau username..." onkeyup="renderUserList()">
+                </div>
+                <div class="col-md-3">
+                  <select id="filter-kelas-user" class="form-select" onchange="renderUserList()" aria-label="Filter kelas">
+                    <option value="">Semua Kelas</option>
+                  </select>
+                </div>
+                <div class="col-md-5 d-flex flex-wrap gap-2 justify-content-md-end">
+                  <button class="btn btn-outline-secondary btn-sm px-3" onclick="muatDataUser()"><i class="bi bi-arrow-clockwise"></i> Muat Ulang Data</button>
+                  <button class="btn btn-primary btn-sm px-3" onclick="cetakKartuSesuaiFilter()"><i class="bi bi-printer-fill"></i> Cetak Kartu (sesuai filter)</button>
+                </div>
               </div>
+              <div id="info-filter-user" class="small text-muted mb-2"></div>
               <div class="table-responsive">
                 <table class="table table-bordered table-striped align-middle">
                   <thead class="table-success"><tr><th>Foto</th><th>Username</th><th>Nama</th><th>Role</th><th>Kelas/Tugas</th><th>Ruang</th><th>Aksi</th></tr></thead>
@@ -256,11 +278,23 @@
                 <input type="hidden" id="j-id-tersembunyi" value="">
                 <div class="col-md-2"><input type="text" id="j-mapel" class="form-control" placeholder="Mata Pelajaran" required></div>
                 <div class="col-md-2"><input type="text" id="j-kelas" class="form-control" placeholder="Kelas" required></div>
-                <div class="col-md-2"><input type="datetime-local" id="j-mulai" class="form-control" required></div>
-                <div class="col-md-2"><input type="datetime-local" id="j-selesai" class="form-control" required></div>
+                <div class="col-md-3">
+                  <label class="small fw-bold d-block">Mulai <span class="text-muted fw-normal">(24 jam)</span></label>
+                  <div class="input-group input-group-sm">
+                    <input type="date" id="j-mulai-tanggal" class="form-control" required aria-label="Tanggal mulai">
+                    <input type="text" id="j-mulai-jam" class="form-control" placeholder="14:30" maxlength="5" inputmode="numeric" required aria-label="Jam mulai 24 jam" onblur="rapikanJamJadwal(this)">
+                  </div>
+                </div>
+                <div class="col-md-3">
+                  <label class="small fw-bold d-block">Selesai <span class="text-muted fw-normal">(24 jam)</span></label>
+                  <div class="input-group input-group-sm">
+                    <input type="date" id="j-selesai-tanggal" class="form-control" required aria-label="Tanggal selesai">
+                    <input type="text" id="j-selesai-jam" class="form-control" placeholder="16:00" maxlength="5" inputmode="numeric" required aria-label="Jam selesai 24 jam" onblur="rapikanJamJadwal(this)">
+                  </div>
+                </div>
                 <div class="col-md-1"><input type="text" id="j-token" class="form-control" placeholder="Token" required></div>
                 <div class="col-md-1"><input type="number" id="j-durasi" class="form-control" placeholder="Menit" required></div>
-                <div class="col-md-2 d-flex gap-1">
+                <div class="col-md-3 d-flex gap-1">
                   <button type="submit" class="btn btn-primary w-100" id="btn-jadwal-utama">Buat</button>
                   <button type="button" class="btn btn-secondary d-none" id="btn-jadwal-batal" onclick="batalModeEditJadwal()">Batal</button>
                 </div>
@@ -319,12 +353,81 @@
                   </div>
                   <div id="preview-matematika" class="preview-matematika"></div>
                 </div>
-                <div class="col-md-4 box-pg"><input type="text" id="s-a" class="form-control" placeholder="Opsi A (boleh pakai rumus $...$)"></div>
-                <div class="col-md-4 box-pg"><input type="text" id="s-b" class="form-control" placeholder="Opsi B"></div>
-                <div class="col-md-4 box-pg"><input type="text" id="s-c" class="form-control" placeholder="Opsi C"></div>
-                <div class="col-md-4 box-pg"><input type="text" id="s-d" class="form-control" placeholder="Opsi D"></div>
-                <div class="col-md-4 box-pg"><input type="text" id="s-e" class="form-control" placeholder="Opsi E"></div>
-                <div class="col-md-4 box-pg"><input type="text" id="s-kunci" class="form-control" placeholder="Kunci Jawaban PG (A/B/C/D/E)"></div>
+                <div class="col-md-6 box-pg">
+                  <div class="opsi-blok">
+                    <label class="small fw-bold d-block" for="s-a">Opsi A <span class="text-muted fw-normal">(boleh rumus)</span></label>
+                    <input type="text" id="s-a" class="form-control form-control-sm mb-1" placeholder="Teks opsi A (boleh rumus $...$) &mdash; kosong atau &quot;-&quot; = tidak tampil">
+                    <div class="d-flex gap-1 align-items-start">
+                      <input type="file" id="s-a-gambar" class="form-control form-control-sm" accept="image/*" onchange="pilihGambarOpsi('A', this)">
+                      <button type="button" class="btn btn-sm btn-outline-danger d-none" id="s-a-hapus-gambar" title="Hapus / kosongkan gambar opsi A" onclick="hapusGambarOpsi('A')"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <div id="box-preview-s-a" class="mt-1" style="display:none;">
+                      <img id="preview-s-a" class="opsi-gambar-preview" alt="Pratinjau gambar opsi A">
+                      <small class="text-muted d-block" id="s-a-gambar-info" style="font-size:11px;"></small>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6 box-pg">
+                  <div class="opsi-blok">
+                    <label class="small fw-bold d-block" for="s-b">Opsi B </label>
+                    <input type="text" id="s-b" class="form-control form-control-sm mb-1" placeholder="Teks opsi B (boleh rumus $...$) &mdash; kosong atau &quot;-&quot; = tidak tampil">
+                    <div class="d-flex gap-1 align-items-start">
+                      <input type="file" id="s-b-gambar" class="form-control form-control-sm" accept="image/*" onchange="pilihGambarOpsi('B', this)">
+                      <button type="button" class="btn btn-sm btn-outline-danger d-none" id="s-b-hapus-gambar" title="Hapus / kosongkan gambar opsi B" onclick="hapusGambarOpsi('B')"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <div id="box-preview-s-b" class="mt-1" style="display:none;">
+                      <img id="preview-s-b" class="opsi-gambar-preview" alt="Pratinjau gambar opsi B">
+                      <small class="text-muted d-block" id="s-b-gambar-info" style="font-size:11px;"></small>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6 box-pg">
+                  <div class="opsi-blok">
+                    <label class="small fw-bold d-block" for="s-c">Opsi C </label>
+                    <input type="text" id="s-c" class="form-control form-control-sm mb-1" placeholder="Teks opsi C (boleh rumus $...$) &mdash; kosong atau &quot;-&quot; = tidak tampil">
+                    <div class="d-flex gap-1 align-items-start">
+                      <input type="file" id="s-c-gambar" class="form-control form-control-sm" accept="image/*" onchange="pilihGambarOpsi('C', this)">
+                      <button type="button" class="btn btn-sm btn-outline-danger d-none" id="s-c-hapus-gambar" title="Hapus / kosongkan gambar opsi C" onclick="hapusGambarOpsi('C')"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <div id="box-preview-s-c" class="mt-1" style="display:none;">
+                      <img id="preview-s-c" class="opsi-gambar-preview" alt="Pratinjau gambar opsi C">
+                      <small class="text-muted d-block" id="s-c-gambar-info" style="font-size:11px;"></small>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6 box-pg">
+                  <div class="opsi-blok">
+                    <label class="small fw-bold d-block" for="s-d">Opsi D </label>
+                    <input type="text" id="s-d" class="form-control form-control-sm mb-1" placeholder="Teks opsi D (boleh rumus $...$) &mdash; kosong atau &quot;-&quot; = tidak tampil">
+                    <div class="d-flex gap-1 align-items-start">
+                      <input type="file" id="s-d-gambar" class="form-control form-control-sm" accept="image/*" onchange="pilihGambarOpsi('D', this)">
+                      <button type="button" class="btn btn-sm btn-outline-danger d-none" id="s-d-hapus-gambar" title="Hapus / kosongkan gambar opsi D" onclick="hapusGambarOpsi('D')"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <div id="box-preview-s-d" class="mt-1" style="display:none;">
+                      <img id="preview-s-d" class="opsi-gambar-preview" alt="Pratinjau gambar opsi D">
+                      <small class="text-muted d-block" id="s-d-gambar-info" style="font-size:11px;"></small>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6 box-pg">
+                  <div class="opsi-blok">
+                    <label class="small fw-bold d-block" for="s-e">Opsi E </label>
+                    <input type="text" id="s-e" class="form-control form-control-sm mb-1" placeholder="Teks opsi E (boleh rumus $...$) &mdash; kosong atau &quot;-&quot; = tidak tampil">
+                    <div class="d-flex gap-1 align-items-start">
+                      <input type="file" id="s-e-gambar" class="form-control form-control-sm" accept="image/*" onchange="pilihGambarOpsi('E', this)">
+                      <button type="button" class="btn btn-sm btn-outline-danger d-none" id="s-e-hapus-gambar" title="Hapus / kosongkan gambar opsi E" onclick="hapusGambarOpsi('E')"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <div id="box-preview-s-e" class="mt-1" style="display:none;">
+                      <img id="preview-s-e" class="opsi-gambar-preview" alt="Pratinjau gambar opsi E">
+                      <small class="text-muted d-block" id="s-e-gambar-info" style="font-size:11px;"></small>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6 box-pg">
+                  <label class="small fw-bold d-block" for="s-kunci">Kunci Jawaban PG (A/B/C/D/E)</label>
+                  <input type="text" id="s-kunci" class="form-control" placeholder="Kunci Jawaban PG (A/B/C/D/E)" maxlength="1">
+                  <div class="form-text mt-1">Opsi kosong atau berisi tanda <code>-</code> tidak ditampilkan di halaman ujian siswa, tetapi huruf A&ndash;E tetap dipertahankan agar kunci jawaban tidak bergeser.</div>
+                </div>
                 <div class="col-12 d-none" id="box-s-essay"><textarea id="s-kunci-essay" class="form-control" rows="2" placeholder="Ekspektasi Jawaban Kata Kunci Essay"></textarea></div>
                 
                 <div class="col-12 d-flex gap-2">
@@ -527,7 +630,7 @@
 //    mis. "https://script.google.com/macros/s/ABC123def/exec".
 //    Semua panggilan otomatis lewat fetch POST ke endpoint doPost Code.gs.
 // ============================================================
-const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyO9UR3F8NmJSLzRTcazlsI_aT5XbDXMuRymj6-GNVSq_LpABoKFPdCq_8sUn8nTuQA3Q/exec";
+const GAS_WEB_APP_URL = "";
 
 // Shim: meniru google.script.run (withSuccessHandler/withFailureHandler)
 // di atas fetch supaya kode lama tidak perlu diubah saat di-host statis.
@@ -595,62 +698,26 @@ function tampilkanPesanLogin(pesan) {
   el.classList.remove("d-none");
 }
 
-// Tes koneksi mandiri di kartu login: membedakan URL salah / deployment mati /
-// diblokir CORS-akses / backend OK, tanpa bergantung pada shim google.script.run.
-function ujiKoneksiBackend() {
-  const out = document.getElementById("login-banner");
-  if (!out) return;
-  const url = (typeof GAS_WEB_APP_URL === "string" ? GAS_WEB_APP_URL : "").trim();
-  if (!url) {
-    out.textContent = "GAS_WEB_APP_URL masih kosong pada index.html di repo GitHub. Isi dengan URL /exec, commit, lalu Ctrl+Shift+R.";
-    out.classList.remove("d-none");
-    return;
+// Menggulir layar ke kartu form yang sedang diedit lalu memberi sorotan singkat.
+// Dipakai di Manajemen User, Jadwal Ujian, dan Bank Soal agar data yang dibuka
+// langsung terlihat pengguna (form edit berada di bagian atas halaman).
+function sorotFormEdit(elemen, fokusId) {
+  if (!elemen) return;
+  try {
+    elemen.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    elemen.scrollIntoView();
   }
-  out.textContent = "Menguji koneksi ke " + url + " ...";
-  out.classList.remove("d-none");
-  fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ fn: "getKonfigurasi", args: [] })
-  })
-  .then(function (r) {
-    return r.text().then(function (txt) {
-      let data = null;
-      try { data = JSON.parse(txt); } catch (e) { data = null; }
-      if (data && data.__error) {
-        out.textContent = "Terhubung ke Google, tetapi fungsi backend merespons error: " +
-          data.__error + " → buka editor Apps Script, perbaiki Code.gs, lalu Manage deployments → Edit → New version → Deploy.";
-      } else if (data) {
-        out.textContent = "OK (" + r.status + ") — backend merespons data. Silakan login; kalau ditolak, cek username/password/token.";
-      } else if (r.status === 404) {
-        out.textContent = "HTTP 404 dari Google: deployment web app tidak terbit / terhapus / URL salah salin. Buat ulang: Deploy → New deployment → Web app (Execute as Me, Who has access Anyone), salin URL /exec baru.";
-      } else if (r.status === 401 || r.status === 403) {
-        out.textContent = "HTTP " + r.status + " akses ditolak: ubah Who has access menjadi Anyone (bukan hanya 'Anyone with a Google account') di Manage deployments → Edit → New version → Deploy.";
-      } else if (/accounts\.google\.com|Sign in to|Masuk ke|login/i.test(txt || "")) {
-        out.textContent = "Responsnya halaman login Google: deployment belum diakses publik. Set Who has access = Anyone, lalu Manage deployments → Edit → New version → Deploy. Jangan pakai URL /dev (hanya muncul di editor).";
-      } else {
-        out.textContent = "Server merespons HTTP " + r.status + " tetapi bukan JSON backend. Cuplikan: " +
-          String(txt || "").replace(/\s+/g, " ").slice(0, 150) +
-          " → pastikan Code.gs terbaru (v2.2) sudah di-deploy versi baru: Manage deployments → Edit → New version.";
-      }
-    });
-  })
-  .catch(function (err) {
-    fetch(url, { method: "GET", mode: "no-cors", cache: "no-store" })
-      .then(function () {
-        out.textContent =
-          "Request ke Google terkirim tetapi respons JSON tidak terbaca browser. Periksa berurutan: " +
-          "(1) Who has access = Anyone (bukan hanya 'Anyone with a Google account'); " +
-          "(2) URL berakhiran /exec, bukan /dev; " +
-          "(3) Code.gs terbaru sudah di-deploy: Manage deployments → Edit → New version → Deploy (tanpa ini, perubahan Code.gs tidak aktif); " +
-          "(4) buka URL /exec langsung di tab incognito — harus muncul teks 'CBT Backend v2.2 aktif'; kalau muncul halaman login Google atau 404, deployment-nya yang belum benar.";
-      })
-      .catch(function () {
-        out.textContent =
-          "URL tidak terjangkau sama sekali (" + (err && err.message ? err.message : err) +
-          "). Periksa salinan URL: harus https://script.google.com/macros/s/AKfycb.../exec, tanpa spasi, kutip, atau salah ketik.";
-      });
-  });
+  elemen.classList.remove("form-edit-highlight");
+  void elemen.offsetWidth; // paksa browser mengulang animasi
+  elemen.classList.add("form-edit-highlight");
+  setTimeout(function () { elemen.classList.remove("form-edit-highlight"); }, 3600);
+  if (fokusId) {
+    setTimeout(function () {
+      const f = document.getElementById(fokusId);
+      if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+    }, 450);
+  }
 }
 
 // Shim cadangan saat dibuka di hosting statis TANPA URL backend:
@@ -714,6 +781,41 @@ function normalisasiLinkGambar(url) {
   let m = s.match(/\/file\/d\/([A-Za-z0-9_\-]+)/) || s.match(/[?&]id=([A-Za-z0-9_\-]+)/);
   if (m && m[1]) return "https://lh3.googleusercontent.com/d/" + m[1];
   return s;
+}
+
+// Opsi dianggap kosong bila teksnya kosong atau hanya tanda setrip/min
+// ("-", "–", "—"). Opsi seperti ini tidak ditampilkan di halaman ujian siswa.
+function opsiKosong(teks) {
+  const t = String(teks == null ? "" : teks).trim();
+  return t === "" || /^[-–—]+$/.test(t);
+}
+
+// Opsi tetap ditampilkan bila punya teks berguna ATAU punya gambar.
+function opsiTampil(teks, gambar) {
+  if (gambar && normalisasiLinkGambar(gambar)) return true;
+  return !opsiKosong(teks);
+}
+
+// Cadangan tampilan: bila sebuah sel masih terkirim sebagai ISO UTC
+// (mis. "1928-10-27T16:40:00.000Z" dari backend lama), ubah ke teks Indonesia.
+// Ini hanya mengubah STRING yang berpola ISO; teks biasa dikembalikan apa adanya.
+function rapikanTanggalIso(teks) {
+  const t = String(teks == null ? "" : teks).trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(t)) return teks;
+  try {
+    const d = new Date(t);
+    if (isNaN(d.getTime())) return teks;
+    const tgl = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric"
+    }).format(d);
+    let jam = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false
+    }).format(d).replace(/\./g, ":");
+    if (jam === "24:00") jam = "00:00";
+    return (jam === "00:00") ? tgl : tgl + " " + jam;
+  } catch (e) {
+    return teks;
+  }
 }
 
 // Validasi ukuran gambar di sisi client (maks 2 MB)
@@ -786,6 +888,153 @@ function hapusPilihanGambarSoal() {
   const prev = document.getElementById("preview-matematika");
   if (prev) prev.innerHTML = "";
 }
+
+// ================= GAMBAR PER OPSI (A–E) =================
+// Setiap opsi bisa punya satu gambar. State menyimpan: file baru yang dipilih,
+// URL gambar lama dari spreadsheet, dan penanda "dihapus" bila admin menekan tombol X.
+const OPSI_HURUF = ["A", "B", "C", "D", "E"];
+let OpsiGambarState = _buatStateOpsi();
+
+function _buatStateOpsi() {
+  const st = {};
+  OPSI_HURUF.forEach(function (h) {
+    st[h] = { file: null, urlLama: "", hapus: false };
+  });
+  return st;
+}
+
+function _elOpsi(h, akhiran) {
+  return document.getElementById("s-" + h.toLowerCase() + akhiran);
+}
+
+function pilihGambarOpsi(huruf, input) {
+  const file = input && input.files ? input.files[0] : null;
+  const st = OpsiGambarState[huruf];
+  if (!st) return;
+
+  if (!file) {
+    st.file = null;
+    _renderPreviewOpsi(huruf);
+    return;
+  }
+  if (!validasiUkuranGambar(file, "Gambar opsi " + huruf)) {
+    input.value = "";
+    st.file = null;
+    _renderPreviewOpsi(huruf);
+    return;
+  }
+  st.file = file;
+  st.hapus = false;
+  _renderPreviewOpsi(huruf);
+}
+
+function hapusGambarOpsi(huruf) {
+  const st = OpsiGambarState[huruf];
+  if (!st) return;
+  st.file = null;
+  st.urlLama = "";
+  st.hapus = true;
+  const input = _elOpsi(huruf, "-gambar");
+  if (input) input.value = "";
+  _renderPreviewOpsi(huruf);
+}
+
+// Dipakai saat mode edit: tampilkan gambar opsi yang sudah tersimpan di spreadsheet.
+function setGambarOpsiLama(huruf, url) {
+  const st = OpsiGambarState[huruf];
+  if (!st) return;
+  st.file = null;
+  st.urlLama = url || "";
+  st.hapus = false;
+  const input = _elOpsi(huruf, "-gambar");
+  if (input) input.value = "";
+  _renderPreviewOpsi(huruf);
+}
+
+function _renderPreviewOpsi(huruf) {
+  const st = OpsiGambarState[huruf];
+  if (!st) return;
+  const box = _elOpsi(huruf, "-gambar") ? document.getElementById("box-preview-s-" + huruf.toLowerCase()) : null;
+  const img = document.getElementById("preview-s-" + huruf.toLowerCase());
+  const info = document.getElementById("s-" + huruf.toLowerCase() + "-gambar-info");
+  const btnHapus = document.getElementById("s-" + huruf.toLowerCase() + "-hapus-gambar");
+  if (!box || !img) return;
+
+  const adaGambar = !!(st.file || (st.urlLama && !st.hapus));
+  if (!adaGambar) {
+    img.removeAttribute("src");
+    box.style.display = "none";
+    if (btnHapus) btnHapus.classList.add("d-none");
+    if (info) info.textContent = "";
+    return;
+  }
+  box.style.display = "block";
+  if (btnHapus) btnHapus.classList.remove("d-none");
+
+  if (st.file) {
+    img.src = URL.createObjectURL(st.file);
+    if (info) info.textContent = "Gambar baru dipilih: " + st.file.name;
+  } else {
+    img.src = st.urlLama;
+    if (info) info.textContent = "Gambar tersimpan. Pilih file baru untuk mengganti, atau tekan tombol × untuk menghapus.";
+  }
+}
+
+// Kembalikan seluruh state + tampilan gambar opsi ke kondisi kosong.
+function resetGambarOpsi() {
+  OpsiGambarState = _buatStateOpsi();
+  OPSI_HURUF.forEach(function (h) {
+    const input = _elOpsi(h, "-gambar");
+    if (input) input.value = "";
+    _renderPreviewOpsi(h);
+  });
+}
+
+// Isi state dari data soal yang diedit (URL gambar opsi per huruf).
+function muatGambarOpsiDariData(daftarUrl) {
+  OpsiGambarState = _buatStateOpsi();
+  OPSI_HURUF.forEach(function (h, i) {
+    setGambarOpsiLama(h, (daftarUrl && daftarUrl[i]) ? daftarUrl[i] : "");
+  });
+}
+
+// Unggah gambar opsi yang dipilih secara berurutan, lalu jalankan callback(payload).
+// Hanya opsi yang berubah yang dikirim ke backend; opsi tanpa perubahan tidak disentuh.
+function unggahGambarOpsiLalu(payload, onSelesai, onGagal) {
+  payload.gambarOpsi = {};
+  let i = 0;
+
+  function lanjut() {
+    if (i >= OPSI_HURUF.length) { onSelesai(); return; }
+    const h = OPSI_HURUF[i++];
+    const st = OpsiGambarState[h];
+
+    if (!st || (!st.file && !st.hapus)) { lanjut(); return; }
+
+    if (st.hapus) {
+      payload.gambarOpsi[h] = { url: "", hapus: true };
+      lanjut();
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      google.script.run
+        .withSuccessHandler(function (urlDrive) {
+          payload.gambarOpsi[h] = { url: urlDrive || "", hapus: false };
+          lanjut();
+        })
+        .withFailureHandler(function (err) {
+          onGagal("Gagal mengunggah gambar opsi " + h + ": " + (err && err.message ? err.message : err));
+        })
+        .uploadGambarDrive(e.target.result, st.file.name, "gambar_soal");
+    };
+    reader.onerror = function () { onGagal("Gagal membaca file gambar opsi " + h + "."); };
+    reader.readAsDataURL(st.file);
+  }
+  lanjut();
+}
+
 
     // ================= FUNGSI FULLSCREEN OTOMATIS =================
     function mintaFullScreen() {
@@ -989,7 +1238,7 @@ function hapusPilihanGambarSoal() {
             "\nCek berurutan: (1) GAS_WEB_APP_URL terisi dengan URL akhiran /exec; " +
             "(2) deployment Who has access = Anyone (bukan hanya 'Anyone with a Google account'); " +
             "(3) Code.gs terbaru sudah Manage deployments → Edit → New version → Deploy; " +
-            "(4) buka URL /exec di tab incognito — harus muncul teks 'CBT Backend v2.2 aktif'; kalau halaman login Google/404 yang muncul, deployment-nya yang belum benar.";
+            "(4) buka URL /exec di tab incognito — harus muncul teks 'CBT Backend v2.3 aktif'; kalau halaman login Google/404 yang muncul, deployment-nya yang belum benar.";
         tampilkanPesanLogin(pesan);
         alert(pesan);
       })
@@ -1021,37 +1270,91 @@ function hapusPilihanGambarSoal() {
 
     function muatDataUser() {
       google.script.run.withSuccessHandler(function(data) {
-        StateUserList = data;
+        StateUserList = data || [];
+        perbaruiFilterKelasUser();
         renderUserList();
       }).getUserList();
     }
 
-    function renderUserList() {
-      let cari = document.getElementById("cari-user").value.toLowerCase();
-      let html = "";
-      StateUserList.forEach((u, index) => {
-        if(u[1].toLowerCase().includes(cari) || cari === "") {
-          let spesifik = u[2] === "Siswa" ? u[4] : u[5];
-          let ruangSiswa = (u[2] === "Siswa" && u[7]) ? u[7] : "-";
-          let fotoSrc = normalisasiLinkGambar(u[6]) || 'https://picsum.photos/40';
-          html += `<tr>
-            <td><img src="${escHtml(fotoSrc)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid #ccc;" onerror="this.src='https://picsum.photos/40';"></td>
-            <td><code>${escHtml(u[0])}</code></td>
-            <td><b>${escHtml(u[1])}</b></td>
-            <td><span class="badge ${u[2] === 'Siswa' ? 'bg-info' : 'bg-secondary'}">${escHtml(u[2])}</span></td>
-            <td>${escHtml(spesifik)}</td>
-            <td>${escHtml(ruangSiswa)}</td>
-            <td>
-              <div class="btn-group btn-group-sm">
-                <button class="btn btn-warning text-white" onclick="aktifkanModeEdit(${index})"><i class="bi bi-pencil-square"></i> Edit</button>
-                <button class="btn btn-dark" onclick="cetakKartuTunggal(${index})"><i class="bi bi-card-heading"></i> Kartu</button>
-                <button class="btn btn-danger" onclick="aksiHapusUser('${escHtml(u[0])}')"><i class="bi bi-trash"></i></button>
-              </div>
-            </td>
-          </tr>`;
-        }
+    // Isi dropdown filter kelas dari data user (khusus akun Siswa), urut alami.
+    function perbaruiFilterKelasUser() {
+      const sel = document.getElementById("filter-kelas-user");
+      if (!sel) return;
+      const nilaiLama = sel.value;
+      const terpakai = {};
+      (StateUserList || []).forEach(function (u) {
+        const kelas = String(u[4] == null ? "" : u[4]).trim();
+        const role = String(u[2] == null ? "" : u[2]).toLowerCase();
+        if (kelas && role === "siswa") terpakai[kelas] = true;
       });
+      const daftar = Object.keys(terpakai).sort(function (a, b) {
+        return a.localeCompare(b, "id", { numeric: true, sensitivity: "base" });
+      });
+      let html = '<option value="">Semua Kelas</option>';
+      daftar.forEach(function (k) {
+        html += '<option value="' + escHtml(k) + '">' + escHtml(k) + '</option>';
+      });
+      sel.innerHTML = html;
+      if (nilaiLama && daftar.indexOf(nilaiLama) >= 0) sel.value = nilaiLama;
+    }
+
+    // Daftar user yang lolos filter nama/username + filter kelas.
+    // Mengembalikan objek { user, index } agar indeks asli tetap dipakai tombol Edit/Kartu.
+    function daftarUserTersaring() {
+      const inpCari = document.getElementById("cari-user");
+      const selKelas = document.getElementById("filter-kelas-user");
+      const cari = inpCari ? String(inpCari.value || "").toLowerCase().trim() : "";
+      const kelas = selKelas ? String(selKelas.value || "").trim() : "";
+      const hasil = [];
+      (StateUserList || []).forEach(function (u, index) {
+        const nama = String(u[1] == null ? "" : u[1]).toLowerCase();
+        const uname = String(u[0] == null ? "" : u[0]).toLowerCase();
+        const kelasUser = String(u[4] == null ? "" : u[4]).trim();
+        if (cari && nama.indexOf(cari) === -1 && uname.indexOf(cari) === -1) return;
+        if (kelas && kelasUser !== kelas) return;
+        hasil.push({ user: u, index: index });
+      });
+      return hasil;
+    }
+
+    function renderUserList() {
+      const baris = daftarUserTersaring();
+      let html = "";
+      baris.forEach(function (entri) {
+        const u = entri.user;
+        const index = entri.index;
+        let spesifik = u[2] === "Siswa" ? u[4] : u[5];
+        let ruangSiswa = (u[2] === "Siswa" && u[7]) ? u[7] : "-";
+        let fotoSrc = normalisasiLinkGambar(u[6]) || 'https://picsum.photos/40';
+        html += `<tr>
+          <td><img src="${escHtml(fotoSrc)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid #ccc;" onerror="this.src='https://picsum.photos/40';"></td>
+          <td><code>${escHtml(u[0])}</code></td>
+          <td><b>${escHtml(u[1])}</b></td>
+          <td><span class="badge ${u[2] === 'Siswa' ? 'bg-info' : 'bg-secondary'}">${escHtml(u[2])}</span></td>
+          <td>${escHtml(spesifik)}</td>
+          <td>${escHtml(ruangSiswa)}</td>
+          <td>
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-warning text-white" onclick="aktifkanModeEdit(${index})"><i class="bi bi-pencil-square"></i> Edit</button>
+              <button class="btn btn-dark" onclick="cetakKartuTunggal(${index})"><i class="bi bi-card-heading"></i> Kartu</button>
+              <button class="btn btn-danger" onclick="aksiHapusUser('${escHtml(u[0])}')"><i class="bi bi-trash"></i></button>
+            </div>
+          </td>
+        </tr>`;
+      });
+      if (!html) {
+        html = '<tr><td colspan="7" class="text-center text-muted">Tidak ada user yang cocok dengan filter.</td></tr>';
+      }
       document.getElementById("tabel-user-data").innerHTML = html;
+
+      const info = document.getElementById("info-filter-user");
+      if (info) {
+        const selKelas = document.getElementById("filter-kelas-user");
+        const kelas = selKelas ? selKelas.value : "";
+        const jumlahSiswa = baris.filter(function (e) { return String(e.user[2]).toLowerCase() === "siswa"; }).length;
+        info.textContent = "Menampilkan " + baris.length + " akun" + (kelas ? " kelas " + kelas : " (semua kelas)") +
+          " · " + jumlahSiswa + " siswa siap dicetak kartunya.";
+      }
     }
 
     // ================= DITAMBAHKAN: MODUL PENGENDALI EDIT (v2) =================
@@ -1083,6 +1386,10 @@ function hapusPilihanGambarSoal() {
       document.getElementById("btn-submit-user").innerText = "Perbarui Data";
       document.getElementById("btn-submit-user").className = "btn btn-warning text-white w-100";
       document.getElementById("btn-batal-user").classList.remove("d-none");
+
+      // Gulir ke kartu form & sorot agar data yang diedit langsung terlihat
+      const formUser = document.getElementById("formUser");
+      sorotFormEdit(formUser ? (formUser.closest(".card") || formUser) : null, "u-nama");
     }
 
     function resetFormUser() {
@@ -1258,6 +1565,29 @@ function cetakSemuaKartu() {
   eksekusiPrintWindow(htmlGabungan);
 }
 
+// Mencetak kartu hanya untuk siswa yang lolos filter kelas / pencarian.
+// Filter "Semua Kelas" akan mencetak seluruh siswa.
+function cetakKartuSesuaiFilter() {
+  const baris = daftarUserTersaring();
+  const siswa = baris.filter(function (e) { return String(e.user[2]).toLowerCase() === "siswa"; });
+
+  if (!siswa.length) {
+    alert("Tidak ada siswa pada filter ini. Pilih kelas lain atau ubah kata pencarian.");
+    return;
+  }
+  const selKelas = document.getElementById("filter-kelas-user");
+  const kelas = selKelas ? selKelas.value : "";
+  const label = kelas ? "kelas " + kelas : "semua kelas";
+  if (!confirm("Cetak " + siswa.length + " kartu ujian untuk " + label + "?")) return;
+
+  let htmlGabungan = "";
+  siswa.forEach(function (entri) {
+    const u = entri.user;
+    htmlGabungan += dapatkanHtmlKomponenKartu(u[0], u[3], u[1], u[4], u[6], u[7]);
+  });
+  eksekusiPrintWindow(htmlGabungan);
+}
+
 function eksekusiPrintWindow(htmlContent) {
   let win = window.open("", "_blank", "width=900,height=750");
   win.document.write(`
@@ -1426,11 +1756,20 @@ function eksekusiPrintWindow(htmlContent) {
   let idJadwal = document.getElementById("j-id-tersembunyi") ? document.getElementById("j-id-tersembunyi").value : "";
   const btn = document.getElementById("btn-jadwal-utama");
 
-  let mentahMulai = document.getElementById("j-mulai").value;
-  let mentahSelesai = document.getElementById("j-selesai").value;
+  let mentahMulai = gabungTanggalJamJadwal("j-mulai-tanggal", "j-mulai-jam", "Waktu mulai");
+  let mentahSelesai = gabungTanggalJamJadwal("j-selesai-tanggal", "j-selesai-jam", "Waktu selesai");
 
-  let mulaiBersih = mentahMulai ? mentahMulai.replace("T", " ") : "";
-  let selesaiBersih = mentahSelesai ? mentahSelesai.replace("T", " ") : "";
+  if (!mentahMulai || !mentahSelesai) {
+    alert("Lengkapi tanggal dan jam mulai serta selesai (format 24 jam, contoh 14:30).");
+    return;
+  }
+  if (new Date(mentahSelesai.replace(" ", "T")) <= new Date(mentahMulai.replace(" ", "T"))) {
+    alert("Waktu selesai harus lebih lambat daripada waktu mulai.");
+    return;
+  }
+
+  let mulaiBersih = mentahMulai;
+  let selesaiBersih = mentahSelesai;
 
   let dataJadwal = {
     idJadwal: idJadwal ? idJadwal : "JDW-" + Math.floor(1000 + Math.random() * 9000), 
@@ -1480,8 +1819,8 @@ function pemicuEditJadwal(idJadwal, mapel, kelas, mulai, selesai, token, durasi)
   // Isi kolom input atas dengan data baris yang dipilih
   document.getElementById("j-mapel").value = mapel;
   document.getElementById("j-kelas").value = kelas;
-  document.getElementById("j-mulai").value = mulai;
-  document.getElementById("j-selesai").value = selesai;
+  isiTanggalJamJadwal(mulai, "j-mulai-tanggal", "j-mulai-jam");
+  isiTanggalJamJadwal(selesai, "j-selesai-tanggal", "j-selesai-jam");
   document.getElementById("j-token").value = token;
   document.getElementById("j-durasi").value = durasi;
   
@@ -1512,8 +1851,8 @@ function persiapanEditJadwal(index) {
       document.getElementById("j-mapel").value = j[1] || "";
       document.getElementById("j-kelas").value = j[2] || "";
       
-      if (j[3]) document.getElementById("j-mulai").value = formatTeksKeDatetimeInput(j[3]);
-      if (j[4]) document.getElementById("j-selesai").value = formatTeksKeDatetimeInput(j[4]);
+      if (j[3]) isiTanggalJamJadwal(j[3], "j-mulai-tanggal", "j-mulai-jam");
+      if (j[4]) isiTanggalJamJadwal(j[4], "j-selesai-tanggal", "j-selesai-jam");
       
       document.getElementById("j-token").value = j[5] || "";
       
@@ -1531,8 +1870,9 @@ function persiapanEditJadwal(index) {
     const btnBatal = document.getElementById("btn-jadwal-batal");
     if (btnBatal) btnBatal.classList.remove("d-none");
     
+    // Gulir & sorot kartu form agar data yang diedit langsung terlihat
     const formJadwal = document.getElementById("formJadwal");
-    if (formJadwal) formJadwal.scrollIntoView({ behavior: 'smooth' });
+    sorotFormEdit(formJadwal ? (formJadwal.closest(".card") || formJadwal) : null, "j-mapel");
     
   } catch (err) {
     console.log("Error persiapan edit: " + err.toString());
@@ -1579,6 +1919,7 @@ function resetFormSoalSederhana() {
   if(document.getElementById("s-kunci")) document.getElementById("s-kunci").value = "";
   if(document.getElementById("s-kunci-essay")) document.getElementById("s-kunci-essay").value = "";
   if (typeof hapusPilihanGambarSoal === "function") hapusPilihanGambarSoal();
+  if (typeof resetGambarOpsi === "function") resetGambarOpsi();
 
   // Kosongkan ID penanda baris edit
   if (document.getElementById("s-row-id")) document.getElementById("s-row-id").value = "";
@@ -1593,6 +1934,7 @@ function resetFormSoalSederhana() {
 function resetFormSoalKustom() {
   document.getElementById("formSoal").reset();
   if (typeof hapusPilihanGambarSoal === "function") hapusPilihanGambarSoal();
+  if (typeof resetGambarOpsi === "function") resetGambarOpsi();
 
   // Kosongkan penampung ID baris agar sistem kembali ke mode "Input Baru"
   if (document.getElementById("s-row-id")) document.getElementById("s-row-id").value = "";
@@ -1662,11 +2004,14 @@ function muatStrukturBankSoal() {
 
               ${soal.tipe === 'PG' ? `
                 <div class="row g-2 text-muted px-2" style="font-size: 13px;">
-                  <div class="col-md-6 ${soal.kunci === 'A' ? 'text-success fw-bold' : ''}">A. ${escHtml(soal.opsi[0] || '-')}</div>
-                  <div class="col-md-6 ${soal.kunci === 'B' ? 'text-success fw-bold' : ''}">B. ${escHtml(soal.opsi[1] || '-')}</div>
-                  <div class="col-md-6 ${soal.kunci === 'C' ? 'text-success fw-bold' : ''}">C. ${escHtml(soal.opsi[2] || '-')}</div>
-                  <div class="col-md-6 ${soal.kunci === 'D' ? 'text-success fw-bold' : ''}">D. ${escHtml(soal.opsi[3] || '-')}</div>
-                  <div class="col-md-6 ${soal.kunci === 'E' ? 'text-success fw-bold' : ''}">E. ${escHtml(soal.opsi[4] || '-')}</div>
+                  ${['A','B','C','D','E'].map(function(h, i) {
+                    const teksOpsi = soal.opsi ? soal.opsi[i] : '';
+                    const gambarOpsi = soal.opsiGambar ? normalisasiLinkGambar(soal.opsiGambar[i] || '') : '';
+                    if (!opsiTampil(teksOpsi, gambarOpsi)) return '';
+                    return `<div class="col-md-6 ${soal.kunci === h ? 'text-success fw-bold' : ''}" style="margin-bottom:.35rem;">
+                      ${h}. ${escHtml(rapikanTanggalIso(teksOpsi) || '')}${gambarOpsi ? `<br><img src="${escHtml(gambarOpsi)}" class="img-thumbnail mt-1" style="max-height:80px;" alt="Gambar opsi ${h}" onerror="this.style.display='none'">` : ''}
+                    </div>`;
+                  }).join('')}
                 </div>
               ` : ''}
 
@@ -1786,8 +2131,13 @@ function pemicuEditSoal(idSoal, rowNum) {
           document.getElementById("s-d").value = ditemukan.opsi[3] || "";
           document.getElementById("s-e").value = ditemukan.opsi[4] || "";
           document.getElementById("s-kunci").value = ditemukan.kunci || "";
+          // Muat gambar opsi yang sudah tersimpan (bila ada)
+          if (typeof muatGambarOpsiDariData === "function") {
+            muatGambarOpsiDariData(ditemukan.opsiGambar || []);
+          }
         } else {
           document.getElementById("s-kunci-essay").value = ditemukan.kunci || "";
+          if (typeof resetGambarOpsi === "function") resetGambarOpsi();
         }
 
         // Isi kembali gambar lama (link Drive) ke kolom link manual + pratinjau
@@ -1804,8 +2154,8 @@ function pemicuEditSoal(idSoal, rowNum) {
 
         if(typeof toggleOpsiSoal === "function") toggleOpsiSoal();
         
-        // Layar otomatis bergeser halus ke arah form input manual atas
-        document.getElementById("tab-soal").scrollIntoView({ behavior: 'smooth' });
+        // Gulir ke kartu form input dan sorot supaya data yang diedit langsung terlihat
+        sorotFormEdit(document.getElementById("formSoal").closest(".card") || document.getElementById("formSoal"), "s-mapel");
         break; // Sekarang break berada di dalam loop 'for' yang sah
       }
     }
@@ -1867,7 +2217,12 @@ function JALUR_PROSES_SIMPAN_SOAL(formElement) {
       google.script.run
         .withSuccessHandler(function(urlGambarDrive) {
           payloadData.gambar = urlGambarDrive; // Masukkan URL Drive ke payload
-          eksekusiSimpanBaru(payloadData, formElement, btn, txtAsli);
+          unggahGambarOpsiLalu(payloadData, function () {
+            eksekusiSimpanBaru(payloadData, formElement, btn, txtAsli);
+          }, function (pesan) {
+            if (btn) { btn.disabled = false; btn.innerHTML = txtAsli; }
+            alert(pesan);
+          });
         })
         .withFailureHandler(function(err) {
           if (btn) { btn.disabled = false; btn.innerHTML = txtAsli; }
@@ -1876,13 +2231,15 @@ function JALUR_PROSES_SIMPAN_SOAL(formElement) {
         .uploadGambarDrive(base64Data, fileGambar.name, "gambar_soal");
     };
     reader.readAsDataURL(fileGambar);
-  } else if (linkManualGambar) {
-    // Tidak upload file, tetapi tempel link Drive yang dibagikan -> dinormalisasi
-    payloadData.gambar = normalisasiLinkGambar(linkManualGambar);
-    eksekusiSimpanBaru(payloadData, formElement, btn, txtAsli);
   } else {
-    // Tanpa gambar, langsung simpan
-    eksekusiSimpanBaru(payloadData, formElement, btn, txtAsli);
+    if (linkManualGambar) payloadData.gambar = normalisasiLinkGambar(linkManualGambar);
+    // Unggah gambar opsi (bila ada) lalu simpan
+    unggahGambarOpsiLalu(payloadData, function () {
+      eksekusiSimpanBaru(payloadData, formElement, btn, txtAsli);
+    }, function (pesan) {
+      if (btn) { btn.disabled = false; btn.innerHTML = txtAsli; }
+      alert(pesan);
+    });
   }
 }
 
@@ -1893,6 +2250,7 @@ function eksekusiSimpanBaru(payloadData, formElement, btn, txtAsli) {
       alert("Soal baru berhasil disimpan ke Spreadsheet!");
       if (formElement) formElement.reset();
       hapusPilihanGambarSoal();
+      resetGambarOpsi();
       batalModeEditSoal();
       if (typeof muatStrukturBankSoal === "function") muatStrukturBankSoal();
     })
@@ -2164,7 +2522,12 @@ function prosesUpdateSoal() {
       google.script.run
         .withSuccessHandler(function(urlGambarDrive) {
           dataUpdate.gambar = urlGambarDrive; // URL gambar baru dari Drive
-          eksekusiUpdateSoal(dataUpdate, btnUpdate, txtAsli);
+          unggahGambarOpsiLalu(dataUpdate, function () {
+            eksekusiUpdateSoal(dataUpdate, btnUpdate, txtAsli);
+          }, function (pesan) {
+            if (btnUpdate) { btnUpdate.disabled = false; btnUpdate.innerHTML = txtAsli; }
+            alert(pesan);
+          });
         })
         .withFailureHandler(function(err) {
           if (btnUpdate) { btnUpdate.disabled = false; btnUpdate.innerHTML = txtAsli; }
@@ -2173,13 +2536,15 @@ function prosesUpdateSoal() {
         .uploadGambarDrive(base64Data, fileGambar.name, "gambar_soal");
     };
     reader.readAsDataURL(fileGambar);
-  } else if (linkManualGambar) {
-    // Tempel link Drive manual -> dinormalisasi ke format lh3
-    dataUpdate.gambar = normalisasiLinkGambar(linkManualGambar);
-    eksekusiUpdateSoal(dataUpdate, btnUpdate, txtAsli);
   } else {
-    // Tanpa gambar baru, langsung update (gambar lama di spreadsheet tetap aman)
-    eksekusiUpdateSoal(dataUpdate, btnUpdate, txtAsli);
+    // Tempel link Drive manual (bila ada) -> dinormalisasi; bila kosong gambar lama tetap aman
+    if (linkManualGambar) dataUpdate.gambar = normalisasiLinkGambar(linkManualGambar);
+    unggahGambarOpsiLalu(dataUpdate, function () {
+      eksekusiUpdateSoal(dataUpdate, btnUpdate, txtAsli);
+    }, function (pesan) {
+      if (btnUpdate) { btnUpdate.disabled = false; btnUpdate.innerHTML = txtAsli; }
+      alert(pesan);
+    });
   }
 }
 
@@ -2206,6 +2571,7 @@ function eksekusiUpdateSoal(dataUpdate, btnUpdate, txtAsli) {
 function batalModeEditSoal() {
   document.getElementById("formSoal").reset();
   if (typeof hapusPilihanGambarSoal === "function") hapusPilihanGambarSoal();
+  if (typeof resetGambarOpsi === "function") resetGambarOpsi();
   if(document.getElementById("s-row-id")) document.getElementById("s-row-id").value = "";
   if(document.getElementById("s-id-tersembunyi")) document.getElementById("s-id-tersembunyi").value = "";
   
@@ -2816,7 +3182,7 @@ function tampilkanSoal(index) {
 
   // Escape teks soal agar tanggal, simbol (<, >, &), dan rumus tidak merusak HTML,
   // lalu render rumus matematika (KaTeX) setelah HTML dimasukkan.
-  let pertanyaanHtml = escHtml(s.pertanyaan).replace(/\r?\n/g, "<br>");
+  let pertanyaanHtml = escHtml(rapikanTanggalIso(s.pertanyaan)).replace(/\r?\n/g, "<br>");
   let htmlKonten = `<p class="fs-5 mb-3" style="white-space: pre-line;">${pertanyaanHtml}</p>`;
 
   const gambarSoal = normalisasiLinkGambar(s.gambar);
@@ -2827,18 +3193,24 @@ function tampilkanSoal(index) {
   if(s.tipe === "PG") {
     let opsi = ['A', 'B', 'C', 'D', 'E'];
     let teksOpsi = [s.opsiA, s.opsiB, s.opsiC, s.opsiD, s.opsiE];
+    let gambarOpsi = [s.gambarOpsiA, s.gambarOpsiB, s.gambarOpsiC, s.gambarOpsiD, s.gambarOpsiE];
     let idEsc = escHtml(s.id);
 
     htmlKonten += `<div class="d-flex flex-column gap-2 mt-2">`;
     opsi.forEach((o, i) => {
-      if(teksOpsi[i] && String(teksOpsi[i]).trim() !== "") {
-        let checked = currentJwb === o ? "checked" : "";
-        htmlKonten += `
-          <label class="p-2 border rounded d-flex align-items-center" style="cursor:pointer;">
-            <input type="radio" name="opsiRadio" value="${o}" ${checked} class="me-3" onchange="simpanJawabanSiswa('${idEsc}', '${o}')">
-            <span><b>${o}.</b> <span class="teks-opsi">${escHtml(teksOpsi[i]).replace(/\r?\n/g, "<br>")}</span></span>
-          </label>`;
-      }
+      const gambarOpsiUrl = normalisasiLinkGambar(gambarOpsi[i]);
+      // Opsi kosong / berisi "-" saja dan tanpa gambar tidak ditampilkan.
+      if (!opsiTampil(teksOpsi[i], gambarOpsiUrl)) return;
+      let checked = currentJwb === o ? "checked" : "";
+      const teksHtml = escHtml(rapikanTanggalIso(teksOpsi[i]) || "").replace(/\r?\n/g, "<br>");
+      const gambarHtml = gambarOpsiUrl
+        ? `<img src="${escHtml(gambarOpsiUrl)}" class="img-opsi mt-2" alt="Gambar opsi ${o}" onerror="this.style.display='none'">`
+        : "";
+      htmlKonten += `
+        <label class="p-2 border rounded d-flex align-items-start" style="cursor:pointer;">
+          <input type="radio" name="opsiRadio" value="${o}" ${checked} class="me-3 mt-1" onchange="simpanJawabanSiswa('${idEsc}', '${o}')">
+          <span><b>${o}.</b> <span class="teks-opsi">${teksHtml}</span>${gambarHtml}</span>
+        </label>`;
     });
     htmlKonten += `</div>`;
   } else {
@@ -2986,6 +3358,71 @@ function formatTeksKeDatetimeInput(teks) {
   } catch(e) {
     return "";
   }
+}
+
+// ================= JADWAL: INPUT TANGGAL + JAM 24 JAM =================
+// Menormalkan ketikan jam menjadi "HH:MM" 24 jam. Menerima "14:30", "14.30",
+// "1430", "14", "9:5" -> "09:05". Mengembalikan "" bila tidak bisa dibaca.
+function _normJam24(teks) {
+  let v = String(teks == null ? "" : teks).trim().replace(/[^0-9:.]/g, "").replace(/\./g, ":");
+  if (!v) return "";
+  let m = v.match(/^(\d{1,2})(?::?(\d{1,2}))?$/);
+  if (!m) return "";
+  let j = parseInt(m[1], 10);
+  let mn = m[2] === undefined ? 0 : parseInt(m[2], 10);
+  if (isNaN(j) || isNaN(mn) || j > 23 || mn > 59) return "";
+  return ("0" + j).slice(-2) + ":" + ("0" + mn).slice(-2);
+}
+
+function rapikanJamJadwal(input) {
+  if (!input) return;
+  const hasil = _normJam24(input.value);
+  if (hasil) input.value = hasil;
+}
+
+// Menggabungkan tanggal (input date) + jam (input teks) menjadi "YYYY-MM-DD HH:MM".
+// Mengembalikan "" bila salah satu belum lengkap / tidak valid.
+function gabungTanggalJamJadwal(idTanggal, idJam) {
+  const elTgl = document.getElementById(idTanggal);
+  const elJam = document.getElementById(idJam);
+  const tgl = elTgl && elTgl.value ? String(elTgl.value).trim() : "";
+  const jam = _normJam24(elJam ? elJam.value : "");
+  if (!tgl || !jam) return "";
+  if (elJam) elJam.value = jam;
+  return tgl + " " + jam;
+}
+
+// Mengisi pasangan input tanggal + jam dari teks waktu apa pun yang tersimpan.
+function isiTanggalJamJadwal(teks, idTanggal, idJam) {
+  const elTgl = document.getElementById(idTanggal);
+  const elJam = document.getElementById(idJam);
+  if (!elTgl || !elJam) return;
+  const mentah = String(teks == null ? "" : teks).trim();
+  if (!mentah) { elTgl.value = ""; elJam.value = ""; return; }
+
+  // Pola utama: "YYYY-MM-DD HH:MM" (hasil backend) atau "YYYY-MM-DDTHH:MM"
+  let m = mentah.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
+  if (m) {
+    elTgl.value = m[1] + "-" + m[2] + "-" + m[3];
+    elJam.value = ("0" + parseInt(m[4], 10)).slice(-2) + ":" + m[5];
+    return;
+  }
+  // Pola tampilan: "DD/MM/YYYY - HH:MM WIB"
+  m = mentah.replace(" WIB", "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2}):(\d{2})/);
+  if (m) {
+    elTgl.value = m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+    elJam.value = ("0" + parseInt(m[4], 10)).slice(-2) + ":" + m[5];
+    return;
+  }
+  // Cadangan: biarkan Date() menebak, lalu ambil komponen lokalnya
+  const d = new Date(mentah.replace(" WIB", "").replace(" - ", " "));
+  if (!isNaN(d.getTime())) {
+    elTgl.value = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    elJam.value = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+    return;
+  }
+  elTgl.value = "";
+  elJam.value = "";
 }
 
 function muatDataHasilUjianOtomatis() {
