@@ -216,6 +216,39 @@
               <div class="col-6 col-lg-3"><div class="card p-3 bg-warning text-dark shadow-sm"><h6>Jadwal Ujian</h6><h2 id="dash-jadwal">0</h2></div></div>
               <div class="col-6 col-lg-3"><div class="card p-3 bg-info text-white shadow-sm"><h6>Total Soal</h6><h2 id="dash-soal">0</h2></div></div>
             </div>
+
+            <!-- PANEL MONITORING SISWA UJIAN -->
+            <div class="card p-3 shadow-sm mt-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                  <h5 class="fw-bold m-0"><i class="bi bi-broadcast text-success me-1"></i> Monitoring Siswa Ujian</h5>
+                  <small class="text-muted" id="dash-sesi-info">Memuat data sesi ujian…</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="small text-muted" id="dash-sesi-update">-</span>
+                  <button type="button" class="btn btn-sm btn-outline-success" onclick="muatDataDashboard()">
+                    <i class="bi bi-arrow-clockwise"></i> Segarkan
+                  </button>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0" id="tabel-sesi-ujian">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Nama Siswa</th>
+                      <th>Kelas</th>
+                      <th>Mapel</th>
+                      <th class="text-center">Mulai (WIB)</th>
+                      <th class="text-center">Pelanggaran</th>
+                      <th class="text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dash-sesi-body">
+                    <tr><td colspan="6" class="text-center text-muted py-3">Belum ada data.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
 
           <!-- TAB 2: MANAJEMEN USER -->
@@ -1238,34 +1271,109 @@ function unggahGambarOpsiLalu(payload, onSelesai, onGagal) {
             "\nCek berurutan: (1) GAS_WEB_APP_URL terisi dengan URL akhiran /exec; " +
             "(2) deployment Who has access = Anyone (bukan hanya 'Anyone with a Google account'); " +
             "(3) Code.gs terbaru sudah Manage deployments → Edit → New version → Deploy; " +
-            "(4) buka URL /exec di tab incognito — harus muncul teks 'CBT Backend v2.3 aktif'; kalau halaman login Google/404 yang muncul, deployment-nya yang belum benar.";
+            "(4) buka URL /exec di tab incognito — harus muncul teks 'CBT Backend v2.4 aktif'; kalau halaman login Google/404 yang muncul, deployment-nya yang belum benar.";
         tampilkanPesanLogin(pesan);
         alert(pesan);
       })
       .prosesLogin(user, pass, token, isGuru);
     }
 
-    function switchAdminTab(tabName) {
-  document.querySelectorAll(".tab-adm-content").forEach(c => c.classList.add("d-none"));
-  document.getElementById("tab-" + tabName).classList.remove("d-none");
-  document.getElementById("adm-title-tab").innerText = tabName === 'user' ? "Manajemen User" : tabName.toUpperCase();
-  
-  if(tabName === 'user') muatDataUser();
-  if(tabName === 'jadwal') muatDataJadwal();
-  if(tabName === 'hasil') muatDataHasil();
-  if(tabName === 'dash') muatDataDashboard();
-  
-  // TAMBAHKAN BARIS INI DI SINI, PAK:
-  if(tabName === 'soal') muatStrukturBankSoal();
-}
+    // Catatan: fungsi switchAdminTab yang DIPAKAI ada di bagian bawah file
+    // (versi lengkap dengan highlight sidebar). Jangan menambah duplikat di sini.
 
     function muatDataDashboard() {
+      if (typeof google === "undefined" || !google.script || !google.script.run) return;
       google.script.run.withSuccessHandler(function(d) {
-        document.getElementById("dash-user").innerText = d.totalUser;
-        document.getElementById("dash-aktif").innerText = d.siswaAktif;
-        document.getElementById("dash-jadwal").innerText = d.totalJadwal;
-        document.getElementById("dash-soal").innerText = d.totalSoal;
+        d = d || {};
+        document.getElementById("dash-user").innerText = d.totalUser || 0;
+        document.getElementById("dash-aktif").innerText = d.siswaAktif || 0;
+        document.getElementById("dash-jadwal").innerText = d.totalJadwal || 0;
+        document.getElementById("dash-soal").innerText = d.totalSoal || 0;
+        renderSesiUjian(d.sesi || []);
+      }).withFailureHandler(function(err) {
+        const info = document.getElementById("dash-sesi-info");
+        if (info) info.innerText = "Gagal memuat data sesi: " + ((err && err.message) || err);
       }).getDashboardData();
+    }
+
+    // ===== Panel Monitoring Siswa Ujian =====
+    var dashTimerSesi = null;
+    var DASH_INTERVAL_SESI = 20000; // segarkan otomatis tiap 20 detik
+
+    function mulaiAutoRefreshDashboard() {
+      hentikanAutoRefreshDashboard();
+      dashTimerSesi = setInterval(function() {
+        var tab = document.getElementById("tab-dash");
+        if (tab && !tab.classList.contains("d-none")) muatDataDashboard();
+        else hentikanAutoRefreshDashboard();
+      }, DASH_INTERVAL_SESI);
+    }
+
+    function hentikanAutoRefreshDashboard() {
+      if (dashTimerSesi) { clearInterval(dashTimerSesi); dashTimerSesi = null; }
+    }
+
+    function renderSesiUjian(daftar) {
+      const tbody = document.getElementById("dash-sesi-body");
+      const info = document.getElementById("dash-sesi-info");
+      const update = document.getElementById("dash-sesi-update");
+      if (!tbody) return;
+
+      daftar = Array.isArray(daftar) ? daftar : [];
+      if (update) {
+        update.innerText = "Diperbarui " + new Date().toLocaleTimeString("id-ID", { hour12: false });
+      }
+
+      if (daftar.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada siswa yang login ujian hari ini.</td></tr>';
+        if (info) info.innerText = "Tidak ada sesi ujian hari ini.";
+        return;
+      }
+
+      let aktif = 0, selesai = 0, putus = 0, totalPelanggaran = 0;
+      let html = "";
+
+      daftar.forEach(function(s) {
+        const pelanggaran = Number(s.pelanggaran) || 0;
+        totalPelanggaran += pelanggaran;
+
+        let label, badgeClass, ikon;
+        if (s.status === "Mengerjakan" && s.online) {
+          aktif++;
+          label = "Sedang Ujian"; badgeClass = "bg-success"; ikon = "bi-broadcast";
+        } else if (s.status === "Mengerjakan") {
+          putus++;
+          label = "Terputus"; badgeClass = "bg-warning text-dark"; ikon = "bi-wifi-off";
+        } else if (s.status === "Diskualifikasi") {
+          selesai++;
+          label = "Diskualifikasi"; badgeClass = "bg-dark"; ikon = "bi-x-octagon";
+        } else {
+          selesai++;
+          label = "Selesai"; badgeClass = "bg-secondary"; ikon = "bi-check2-circle";
+        }
+
+        const badgePelanggaran = pelanggaran === 0
+          ? '<span class="badge bg-light text-muted border">0</span>'
+          : '<span class="badge bg-danger">' + pelanggaran + '</span>';
+
+        html += '<tr>' +
+          '<td class="fw-semibold">' + escHtml(s.nama || "-") + '</td>' +
+          '<td>' + (s.kelas ? '<span class="badge bg-light text-dark border">' + escHtml(s.kelas) + '</span>' : '-') + '</td>' +
+          '<td>' + escHtml(s.mapel || "-") + '</td>' +
+          '<td class="text-center small text-muted">' + escHtml(s.mulai || "-") + '</td>' +
+          '<td class="text-center">' + badgePelanggaran + '</td>' +
+          '<td class="text-center"><span class="badge ' + badgeClass + '"><i class="bi ' + ikon + ' me-1"></i>' + label + '</span></td>' +
+        '</tr>';
+      });
+
+      tbody.innerHTML = html;
+
+      if (info) {
+        let teks = aktif + " siswa sedang mengerjakan · " + selesai + " sudah selesai";
+        if (putus > 0) teks += " · " + putus + " terputus";
+        if (totalPelanggaran > 0) teks += " · total " + totalPelanggaran + " pelanggaran";
+        info.innerText = teks;
+      }
     }
 
     function muatDataUser() {
@@ -2741,6 +2849,10 @@ function aksiSimpanKonfig() {
 }
 
     function logout() {
+      // Hentikan pencatatan sesi; baris di sheet akan otomatis tampil "Terputus"
+      // di dashboard bila siswa keluar tanpa menyelesaikan ujian.
+      hentikanDenyutSesi();
+      ActiveSesiId = "";
       ActiveUser = {};
       ActiveJadwal = {};
       document.getElementById("formLogin").reset();
@@ -2897,6 +3009,69 @@ function nonaktifkanModeSelfService() {
   console.log("Mode Self-Service NON-AKTIF");
 }
 
+// ================= PENCATATAN SESI UJIAN (UNTUK DASHBOARD MONITORING) =================
+// Fitur ini hanya "menitipkan" informasi ke sheet Sesi_Ujian. Bila gagal
+// (mis. backend lama belum di-deploy), ujian tetap berjalan normal.
+var ActiveSesiId = "";
+var timerDenyutSesi = null;
+var SESI_DENYUT_MS = 60000; // kirim denyut tiap 60 detik
+
+function mulaiSesiUjianKeServer() {
+  if (typeof google === "undefined" || !google.script || !google.script.run) return;
+  if (typeof ActiveUser === "undefined" || !ActiveUser || !ActiveUser.nama) return;
+  if (typeof ActiveJadwal === "undefined" || !ActiveJadwal || !ActiveJadwal.mapel) return;
+
+  var payload = {
+    username: ActiveUser.username || "",
+    nama: ActiveUser.nama || "",
+    kelas: ActiveJadwal.kelas || ActiveUser.kelas || "",
+    mapel: ActiveJadwal.mapel || "",
+    token: ActiveJadwal.token || "",
+    pelanggaran: (typeof jumlahPelanggaran === "number" ? jumlahPelanggaran : 0)
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (res && res.status === "success" && res.idSesi) {
+        ActiveSesiId = res.idSesi;
+        mulaiDenyutSesi();
+      }
+    })
+    .withFailureHandler(function(err) {
+      console.warn("Sesi monitoring tidak tercatat:", err);
+    })
+    .mulaiSesiUjian(payload);
+}
+
+function mulaiDenyutSesi() {
+  hentikanDenyutSesi();
+  timerDenyutSesi = setInterval(kirimDenyutSesi, SESI_DENYUT_MS);
+}
+
+function hentikanDenyutSesi() {
+  if (timerDenyutSesi) { clearInterval(timerDenyutSesi); timerDenyutSesi = null; }
+}
+
+function kirimDenyutSesi() {
+  if (!sedangUjianAktif) { hentikanDenyutSesi(); return; }
+  if (!ActiveSesiId) return;
+  if (typeof google === "undefined" || !google.script || !google.script.run) return;
+  google.script.run
+    .withFailureHandler(function() { /* diamkan: monitoring tidak boleh mengganggu ujian */ })
+    .perbaruiSesiUjian(ActiveSesiId, (typeof jumlahPelanggaran === "number" ? jumlahPelanggaran : 0));
+}
+
+function tutupSesiUjianKeServer(statusFinal) {
+  hentikanDenyutSesi();
+  var id = ActiveSesiId;
+  ActiveSesiId = "";
+  if (!id) return;
+  if (typeof google === "undefined" || !google.script || !google.script.run) return;
+  google.script.run
+    .withFailureHandler(function() { /* diamkan */ })
+    .akhiriSesiUjian(id, statusFinal || "Selesai", (typeof jumlahPelanggaran === "number" ? jumlahPelanggaran : 0));
+}
+
 function mulaiSesiUjianClient() {
   switchView("view-siswa");
 
@@ -2908,6 +3083,9 @@ function mulaiSesiUjianClient() {
   sedangUjianAktif = true; 
   // Pasang listener untuk mengembalikan fullscreen jika siswa keluar
   pasangListenerFullScreen();
+
+  // Catat sesi ujian ke dashboard guru (tidak memblokir jalannya ujian)
+  mulaiSesiUjianKeServer();
 
   let mapelAktif = ActiveJadwal.mapel;
   let kelasAktif = ActiveJadwal.kelas;
@@ -3028,6 +3206,7 @@ function batalkanToleransiPelanggaran() {
     clearTimeout(timerToleransiPelanggaran);
     timerToleransiPelanggaran = null;
     jumlahPelanggaran++;
+    kirimDenyutSesi(); // lapor pelanggaran ke dashboard secepatnya
     sembunyikanPeringatanPelanggaran();
     
     // Coba minta fullscreen kembali
@@ -3097,6 +3276,7 @@ function picuDiskualifikasiOtomatis(alasan) {
   
   // Otomatis paksa kirim ke server dengan status "Diskualifikasi"
   if (typeof JawabanSiswa === 'undefined') JawabanSiswa = {};
+  tutupSesiUjianKeServer("Diskualifikasi");
   google.script.run.withSuccessHandler(function(res) {
      console.log("Siswa berhasil didiskualifikasi secara sistem.");
   }).submitJawaban(namaSiswa, kelasSiswa, mapelSiswa, JawabanSiswa, "Terdiskualifikasi: " + alasan);
@@ -3241,6 +3421,8 @@ function prosesKunciUjianOtomatis(alasanKecurangan) {
   clearInterval(CountdownInterval);
   window.onblur = null;
   sedangUjianAktif = false;
+  var statusSesi = /diskualifikasi|kecurangan/i.test(String(alasanKecurangan || "")) ? "Diskualifikasi" : "Selesai";
+  tutupSesiUjianKeServer(statusSesi);
   google.script.run.withSuccessHandler(function(res) {
     tampilkanModalHasilAkhir(res, "DISKUALIFIKASI: " + alasanKecurangan);
   }).submitJawaban(ActiveUser.nama, ActiveUser.kelas, ActiveJadwal.mapel, JawabanSiswa, alasanKecurangan);
@@ -3257,6 +3439,7 @@ function konfirmasiSelesaiUjian() {
     window.onblur = null;
     sedangUjianAktif = false;
     nonaktifkanModeSelfService(); // Matikan mode self-service
+    tutupSesiUjianKeServer("Selesai");
     google.script.run.withSuccessHandler(function(res) {
       tampilkanModalHasilAkhir(res, "Normal");
     }).submitJawaban(ActiveUser.nama, ActiveUser.kelas, ActiveJadwal.mapel, JawabanSiswa, "Normal");
@@ -3706,7 +3889,15 @@ function switchAdminTab(tabName) {
   }
 
   // 6. TRIGER OTOMATIS LOAD DATA SESUAI TAB
-  if (targetId === 'tab-user') {
+  // Panel monitoring dashboard: hentikan auto-refresh saat pindah tab.
+  if (targetId !== 'tab-dash' && typeof hentikanAutoRefreshDashboard === 'function') {
+    hentikanAutoRefreshDashboard();
+  }
+
+  if (targetId === 'tab-dash') {
+    if (typeof muatDataDashboard === 'function') muatDataDashboard();
+    if (typeof mulaiAutoRefreshDashboard === 'function') mulaiAutoRefreshDashboard();
+  } else if (targetId === 'tab-user') {
     if (typeof muatDataUser === 'function') muatDataUser();
     else if (typeof srvGetUsers === 'function') srvGetUsers();
   } else if (targetId === 'tab-hasil') {
