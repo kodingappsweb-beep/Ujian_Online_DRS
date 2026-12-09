@@ -1763,10 +1763,12 @@ function dapatkanHtmlKomponenKartu(user, pass, nama, kelas, foto, ruang) {
   var alamatSekolah = AppConfig.alamatSekolah ? AppConfig.alamatSekolah : 'Alamat Sekolah';
   var linkUjian = AppConfig.linkUjian ? AppConfig.linkUjian : 'https://';
   var kelasSiswa = kelas ? kelas : '-';
+  // Ruang ujian diambil dari kolom "Ruang" pada Manajemen User (User_DB).
+  var ruangUjian = String(ruang == null ? "" : ruang).trim() || '-';
   var judulKartu = AppConfig.judulKartu ? AppConfig.judulKartu : 'PENILAIAN SUMATIF AKHIR SEMESTER';
 
   // Username & password hanya dipakai sebagai isi QR, TIDAK dicetak di kartu.
-  // Kartu hanya menampilkan nama dan kelas.
+  // Kartu menampilkan nama, kelas, dan ruang ujian.
   var kodeSiswa = String(user == null ? "" : user).trim();
   var tautanKartu = urlKartuSiswa(linkUjian, kodeSiswa, pass);
   var qrUrl = tautanKartu
@@ -1774,7 +1776,7 @@ function dapatkanHtmlKomponenKartu(user, pass, nama, kelas, foto, ruang) {
     : '';
 
   var h = [];
-  h.push('<div style="width:100%;height:8.8cm;border:1px solid #ddd;font-family:Arial,sans-serif;background:#fff;box-sizing:border-box;position:relative;page-break-inside:avoid;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">');
+  h.push('<div style="width:100%;min-height:8.8cm;border:1px solid #ddd;font-family:Arial,sans-serif;background:#fff;box-sizing:border-box;position:relative;page-break-inside:avoid;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">');
   h.push('<div style="background:linear-gradient(135deg,#1e88e5 0%,#1565c0 50%,#0d47a1 100%);color:#fff;padding:8px 12px;position:relative;overflow:hidden;">');
   h.push('<div style="position:absolute;top:-20px;right:-20px;width:120px;height:120px;background:rgba(255,255,255,0.1);transform:rotate(45deg);"></div>');
   h.push('<div style="position:absolute;bottom:-15px;right:40px;width:60px;height:60px;background:rgba(255,255,255,0.08);transform:rotate(45deg);"></div>');
@@ -1799,6 +1801,7 @@ function dapatkanHtmlKomponenKartu(user, pass, nama, kelas, foto, ruang) {
   h.push('<table style="width:100%;font-size:12px;line-height:1.3;border-collapse:collapse;table-layout:fixed;">');
   h.push('<tr><td style="width:50px;white-space:nowrap;font-weight:bold;color:#1565c0;padding:4px 0;">Nama</td><td style="width:8px;padding:4px 0;">:</td><td style="padding:4px 0;border-bottom:1px solid #90caf9;font-weight:bold;word-break:break-word;">' + nama + '</td></tr>');
   h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:4px 0;">Kelas</td><td style="padding:4px 0;">:</td><td style="padding:4px 0;border-bottom:1px solid #90caf9;font-weight:bold;">' + kelasSiswa + '</td></tr>');
+  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:4px 0;">Ruang</td><td style="padding:4px 0;">:</td><td style="padding:4px 0;border-bottom:1px solid #90caf9;font-weight:bold;">' + ruangUjian + '</td></tr>');
   h.push('</table>');
   h.push('<div style="margin-top:8px;font-size:8px;color:#607d8b;line-height:1.4;">Kartu ini bersifat pribadi. Jangan dipinjamkan ke siswa lain.</div>');
   h.push('</div></div>');
