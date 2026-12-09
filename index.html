@@ -142,6 +142,9 @@
           <div class="mb-3 text-start">
             <label class="form-label">Username</label>
             <input type="text" id="login-user" class="form-control" required placeholder="Masukkan username">
+            <div id="login-hint-kartu" class="d-none mt-1 small text-success">
+              <i class="bi bi-check-circle-fill"></i> <span id="login-hint-teks"></span>
+            </div>
           </div>
           <div class="mb-3 text-start">
             <label class="form-label">Password</label>
@@ -729,6 +732,57 @@ function tampilkanPesanLogin(pesan) {
   if (!el) return;
   el.textContent = String(pesan || "Kesalahan koneksi backend.");
   el.classList.remove("d-none");
+}
+
+// Ambil kode siswa dari URL kartu (?u=username). Dipakai kartu ujian ber-barcode.
+function ambilKodeKartuDariUrl() {
+  var kode = "";
+  try {
+    var params = new URLSearchParams(window.location.search || "");
+    kode = params.get("u") || params.get("username") || params.get("kode") || "";
+  } catch (e) { kode = ""; }
+  if (!kode) {
+    var hash = String(window.location.hash || "").replace(/^#/, "");
+    if (hash) {
+      try {
+        var hp = new URLSearchParams(hash);
+        kode = hp.get("u") || hp.get("username") || hp.get("kode") || "";
+      } catch (e2) { kode = ""; }
+    }
+  }
+  return String(kode || "").trim();
+}
+
+// Saat siswa memindai QR kartunya, halaman login terbuka dengan username
+// sudah terisi. Password dan token ujian tetap diketik siswa.
+function terapkanUsernameDariKartu() {
+  var kode = ambilKodeKartuDariUrl();
+  if (!kode) return;
+  var elUser = document.getElementById("login-user");
+  if (!elUser) return;
+
+  elUser.value = kode;
+
+  var kotak = document.getElementById("login-hint-kartu");
+  var teks = document.getElementById("login-hint-teks");
+  if (teks) {
+    teks.textContent = "Username terisi dari kartu: " + kode + ". Tinggal masukkan password dan token ujian.";
+  }
+  if (kotak) kotak.classList.remove("d-none");
+
+  var elPass = document.getElementById("login-pass");
+  if (elPass) {
+    setTimeout(function () { try { elPass.focus(); } catch (e) {} }, 350);
+  }
+
+  // Bersihkan parameter agar username tidak terisi ulang saat halaman di-refresh
+  try {
+    var url = new URL(window.location.href);
+    ["u", "username", "kode"].forEach(function (k) { url.searchParams.delete(k); });
+    var hashBaru = /^(u|username|kode)=/.test(String(window.location.hash || "").replace(/^#/, ""))
+      ? "" : (url.hash || "");
+    window.history.replaceState({}, document.title, url.pathname + (url.search || "") + hashBaru);
+  } catch (e) { /* abaikan: hanya kosmetik URL */ }
 }
 
 // Menggulir layar ke kartu form yang sedang diedit lalu memberi sorotan singkat.
@@ -1592,6 +1646,66 @@ function unggahGambarOpsiLalu(payload, onSelesai, onGagal) {
 
     // ================= PERBAIKAN TATA LETAK CETAK 6 KARTU PER LEMBAR A4 (v4) =================
 
+// ================= BARCODE KARTU SISWA (Code128) =================
+// Tabel pola standar Code128 (0-106). Setiap entri = 11 modul (stop = 13),
+// "1" garis hitam, "0" ruang kosong. Dipakai agar barcode digambar sendiri
+// sebagai SVG: tajam saat dicetak dan tidak butuh internet/CDN.
+var POLA_CODE128 = ["11011001100","11001101100","11001100110","10010011000","10010001100","10001001100","10011001000","10011000100","10001100100","11001001000","11001000100","11000100100","10110011100","10011011100","10011001110","10111001100","10011101100","10011100110","11001110010","11001011100","11001001110","11011100100","11001110100","11101101110","11101001100","11100101100","11100100110","11101100100","11100110100","11100110010","11011011000","11011000110","11000110110","10100011000","10001011000","10001000110","10110001000","10001101000","10001100010","11010001000","11000101000","11000100010","10110111000","10110001110","10001101110","10111011000","10111000110","10001110110","11101110110","11010001110","11000101110","11011101000","11011100010","11011101110","11101011000","11101000110","11100010110","11101101000","11101100010","11100011010","11101111010","11001000010","11110001010","10100110000","10100001100","10010110000","10010000110","10000101100","10000100110","10110010000","10110000100","10011010000","10011000010","10000110100","10000110010","11000010010","11001010000","11110111010","11000010100","10001111010","10100111100","10010111100","10010011110","10111100100","10011110100","10011110010","11110100100","11110010100","11110010010","11011011110","11011110110","11110110110","10101111000","10100011110","10001011110","10111101000","10111100010","11110101000","11110100010","10111011110","10111101110","11101011110","11110101110","11010000100","11010010000","11010011100","1100011101011"];
+
+// Kode128B: dukung huruf kecil, angka, dan tanda baca (ASCII 32-126).
+function bitBarcodeCode128(teks) {
+  var s = String(teks == null ? "" : teks);
+  if (s === "") return "";
+  var kode = [104]; // START B
+  var jumlah = 104;
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c < 32 || c > 126) return ""; // karakter di luar jangkauan -> barcode dilewati
+    var nilai = c - 32;
+    kode.push(nilai);
+    jumlah += nilai * (i + 1);
+  }
+  kode.push(jumlah % 103); // checksum
+  kode.push(106);          // STOP
+  var bit = "";
+  for (var j = 0; j < kode.length; j++) bit += POLA_CODE128[kode[j]];
+  return bit;
+}
+
+// Barcode SVG yang melebar mengikuti lebar wadah (garis tetap proporsional).
+function svgBarcodeCode128(teks, tinggi) {
+  var bit = bitBarcodeCode128(teks);
+  if (bit === "") return "";
+  var t = tinggi || 26;
+  var rects = [];
+  var i = 0;
+  while (i < bit.length) {
+    var j = i;
+    while (j < bit.length && bit.charAt(j) === bit.charAt(i)) j++;
+    if (bit.charAt(i) === "1") {
+      rects.push('<rect x="' + i + '" y="0" width="' + (j - i) + '" height="' + t + '"/>');
+    }
+    i = j;
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + bit.length + ' ' + t +
+         '" preserveAspectRatio="none" shape-rendering="crispEdges" ' +
+         'style="width:100%;height:' + t + 'px;display:block;">' +
+         '<g fill="#000">' + rects.join('') + '</g></svg>';
+}
+
+// Tambahkan penanda siswa ke link ujian: .../index.html?u=username
+// Hasilnya QR berbeda untuk setiap siswa, tetapi tetap membuka halaman ujian.
+function urlKartuSiswa(link, kode) {
+  var dasar = String(link == null ? "" : link).trim();
+  var kodeBersih = String(kode == null ? "" : kode).trim();
+  if (dasar === "" || dasar === "https://" || kodeBersih === "") return "";
+  var param = "u=" + encodeURIComponent(kodeBersih);
+  if (dasar.indexOf("?") === -1) return dasar + "?" + param;
+  var akhir = dasar.charAt(dasar.length - 1);
+  if (akhir === "?" || akhir === "&") return dasar + param;
+  return dasar + "&" + param;
+}
+
 function dapatkanHtmlKomponenKartu(user, pass, nama, kelas, foto, ruang) {
   var fotoSiswa = foto ? foto : 'https://picsum.photos/100';
   var logoSekolah = AppConfig.logo ? AppConfig.logo : 'https://picsum.photos/50';
@@ -1601,7 +1715,14 @@ function dapatkanHtmlKomponenKartu(user, pass, nama, kelas, foto, ruang) {
   var ruangUjian = ruang ? ruang : '-';
   var kelasSiswa = kelas ? kelas : '-';
   var judulKartu = AppConfig.judulKartu ? AppConfig.judulKartu : 'PENILAIAN SUMATIF AKHIR SEMESTER';
-  var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=2&data=' + encodeURIComponent(linkUjian);
+
+  // Identitas unik siswa di kartu: username (sudah berbeda tiap siswa)
+  var kodeSiswa = String(user == null ? "" : user).trim();
+  var tautanKartu = urlKartuSiswa(linkUjian, kodeSiswa);
+  var qrUrl = tautanKartu
+    ? 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=1&data=' + encodeURIComponent(tautanKartu)
+    : '';
+  var barcodeSvg = svgBarcodeCode128(kodeSiswa, 27);
   
   var h = [];
   h.push('<div style="width:100%;height:8.8cm;border:1px solid #ddd;font-family:Arial,sans-serif;background:#fff;box-sizing:border-box;position:relative;page-break-inside:avoid;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">');
@@ -1615,32 +1736,49 @@ function dapatkanHtmlKomponenKartu(user, pass, nama, kelas, foto, ruang) {
   h.push('<div style="font-size:14px;font-weight:bold;text-transform:uppercase;margin-bottom:1px;">' + namaSekolah + '</div>');
   h.push('<div style="font-size:10px;opacity:0.85;">' + alamatSekolah + '</div>');
   h.push('</td></tr></table></div>');
-  h.push('<div style="text-align:center;padding:6px 12px 10px;border-bottom:1px solid #eee;">');
-  h.push('<div style="font-size:15px;font-weight:bold;color:#1565c0;letter-spacing:0.5px;text-transform:uppercase;">KARTU PESERTA UJIAN</div>');
+  h.push('<div style="text-align:center;padding:4px 12px 6px;border-bottom:1px solid #eee;">');
+  h.push('<div style="font-size:14px;font-weight:bold;color:#1565c0;letter-spacing:0.5px;text-transform:uppercase;">KARTU PESERTA UJIAN</div>');
   h.push('</div>');
-  h.push('<div style="padding:14px 12px 6px 12px;flex:1;display:flex;position:relative;overflow:hidden;">');
+  h.push('<div style="padding:8px 12px 4px 12px;flex:1;display:flex;position:relative;overflow:hidden;">');
   h.push('<div style="position:absolute;bottom:-15px;left:-15px;width:80px;height:80px;background:rgba(30,136,229,0.08);transform:rotate(45deg);"></div>');
   h.push('<div style="position:absolute;bottom:-25px;right:-30px;width:140px;height:140px;background:rgba(30,136,229,0.06);transform:rotate(30deg);"></div>');
-  h.push('<div style="width:82px;margin-right:12px;position:relative;z-index:1;">');
+  h.push('<div style="width:78px;margin-right:10px;position:relative;z-index:1;">');
   h.push('<div style="border:2px solid #1e88e5;border-radius:5px;padding:1px;background:#fff;">');
-  h.push('<img src="' + fotoSiswa + '" style="width:74px;height:92px;object-fit:cover;border-radius:3px;display:block;">');
+  h.push('<img src="' + fotoSiswa + '" style="width:70px;height:86px;object-fit:cover;border-radius:3px;display:block;">');
   h.push('</div></div>');
-  h.push('<div style="flex:1;padding-top:2px;position:relative;z-index:1;">');
-  h.push('<table style="width:100%;font-size:12px;border-collapse:collapse;">');
-  h.push('<tr><td style="width:62px;font-weight:bold;color:#1565c0;padding:3px 0;">Nama</td><td style="width:8px;padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;">' + nama + '</td></tr>');
-  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Kelas</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;">' + kelasSiswa + '</td></tr>');
-  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Username</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;font-family:monospace;font-weight:bold;">' + user + '</td></tr>');
-  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Password</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;font-family:monospace;font-weight:bold;color:#c62828;">' + pass + '</td></tr>');
-  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Ruang</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;">' + ruangUjian + '</td></tr>');
-  h.push('</table></div>');
-  h.push('<div style="width:102px;text-align:center;margin-left:8px;position:relative;z-index:1;">');
-  h.push('<div style="font-size:11px;font-weight:bold;color:#333;margin-bottom:4px;">QR Link Ujian</div>');
-  h.push('<div style="border:1px solid #ddd;padding:2px;background:#fff;border-radius:3px;display:inline-block;">');
-  h.push('<img src="' + qrUrl + '" style="width:80px;height:80px;display:block;">');
+  h.push('<div style="flex:1;padding-top:4px;position:relative;z-index:1;min-width:0;">');
+  h.push('<table style="width:100%;font-size:11px;line-height:1.25;border-collapse:collapse;table-layout:fixed;">');
+  h.push('<tr><td style="width:60px;white-space:nowrap;font-weight:bold;color:#1565c0;padding:2px 0;">Nama</td><td style="width:6px;padding:3px 0;">:</td><td style="padding:2px 0;border-bottom:1px solid #90caf9;word-break:break-word;">' + nama + '</td></tr>');
+  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Kelas</td><td style="padding:3px 0;">:</td><td style="padding:2px 0;border-bottom:1px solid #90caf9;">' + kelasSiswa + '</td></tr>');
+  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Username</td><td style="padding:3px 0;">:</td><td style="padding:2px 0;border-bottom:1px solid #90caf9;font-family:monospace;font-weight:bold;word-break:break-all;">' + user + '</td></tr>');
+  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Password</td><td style="padding:3px 0;">:</td><td style="padding:2px 0;border-bottom:1px solid #90caf9;font-family:monospace;font-weight:bold;color:#c62828;word-break:break-all;">' + pass + '</td></tr>');
+  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Ruang</td><td style="padding:3px 0;">:</td><td style="padding:2px 0;border-bottom:1px solid #90caf9;">' + ruangUjian + '</td></tr>');
+  h.push('</table></div></div>');
+
+  // Strip bawah: QR (link ujian + kode siswa) dan barcode Code128 khusus siswa ini
+  h.push('<div style="border-top:1px dashed #dcdcdc;padding:5px 12px 6px 12px;display:flex;align-items:center;gap:9px;background:#fafcff;">');
+  h.push('<div style="flex:0 0 auto;text-align:center;">');
+  if (qrUrl) {
+    h.push('<div style="border:1px solid #cfd8dc;padding:2px;background:#fff;border-radius:3px;display:inline-block;">');
+    h.push('<img src="' + qrUrl + '" style="width:60px;height:60px;display:block;">');
+    h.push('</div>');
+  } else {
+    h.push('<div style="width:60px;height:60px;border:1px dashed #bbb;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:7px;color:#999;text-align:center;">Atur Link Ujian</div>');
+  }
+  h.push('<div style="font-size:6.5px;color:#555;letter-spacing:0.4px;margin-top:2px;">SCAN KARTU</div>');
   h.push('</div>');
-  h.push('<div style="font-size:10px;color:#1565c0;margin-top:4px;font-weight:bold;">Link Web Ujian</div>');
-  h.push('<div style="font-size:9px;color:#666;word-break:break-all;line-height:1.2;">' + linkUjian + '</div>');
-  h.push('</div></div></div>');
+  h.push('<div style="flex:1;min-width:0;">');
+  h.push('<div style="display:flex;align-items:baseline;gap:5px;line-height:1.1;">');
+  h.push('<span style="font-size:7px;color:#777;letter-spacing:0.6px;">KODE SISWA</span>');
+  h.push('<span style="font-family:monospace;font-size:11px;font-weight:bold;color:#0d47a1;word-break:break-all;">' + kodeSiswa + '</span>');
+  h.push('</div>');
+  h.push('<div style="margin-top:4px;">');
+  h.push(barcodeSvg || '<div style="font-size:8px;color:#999;">Barcode tidak tersedia untuk kode ini</div>');
+  h.push('</div>');
+  h.push('</div>');
+  h.push('</div>');
+
+  h.push('</div>');
   
   return h.join('');
 }
@@ -2856,6 +2994,8 @@ function aksiSimpanKonfig() {
       ActiveUser = {};
       ActiveJadwal = {};
       document.getElementById("formLogin").reset();
+      var hintKartu = document.getElementById("login-hint-kartu");
+      if (hintKartu) hintKartu.classList.add("d-none");
       nonaktifkanModeSelfService(); // Matikan mode self-service saat kembali ke login
       switchView("view-login");
     }
@@ -3905,6 +4045,14 @@ function switchAdminTab(tabName) {
   } else if (targetId === 'tab-jadwal') {
     if (typeof muatDataJadwalOtomatis === 'function') muatDataJadwalOtomatis();
   }
+}
+
+// ================= JALANKAN SAAT HALAMAN SIAP =================
+// Bila halaman dibuka dari QR kartu siswa (?u=username), kolom username terisi.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", function () { terapkanUsernameDariKartu(); });
+} else {
+  terapkanUsernameDariKartu();
 }
   </script>
 </body>
