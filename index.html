@@ -1779,50 +1779,50 @@ function dapatkanHtmlKomponenKartu(user, pass, nama, kelas, foto, ruang) {
     : '';
 
   var h = [];
-  h.push('<div style="width:100%;min-height:8.8cm;border:1px solid #ddd;font-family:Arial,sans-serif;background:#fff;box-sizing:border-box;position:relative;page-break-inside:avoid;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">');
-  h.push('<div style="background:linear-gradient(135deg,#1e88e5 0%,#1565c0 50%,#0d47a1 100%);color:#fff;padding:8px 12px;position:relative;overflow:hidden;">');
+  h.push('<div style="width:100%;height:8.6cm;border:1px solid #ddd;font-family:Arial,sans-serif;background:#fff;box-sizing:border-box;position:relative;page-break-inside:avoid;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">');
+  h.push('<div style="background:linear-gradient(135deg,#1e88e5 0%,#1565c0 50%,#0d47a1 100%);color:#fff;padding:6px 10px;position:relative;overflow:hidden;">');
   h.push('<div style="position:absolute;top:-20px;right:-20px;width:120px;height:120px;background:rgba(255,255,255,0.1);transform:rotate(45deg);"></div>');
   h.push('<div style="position:absolute;bottom:-15px;right:40px;width:60px;height:60px;background:rgba(255,255,255,0.08);transform:rotate(45deg);"></div>');
   h.push('<table style="width:100%;border-collapse:collapse;position:relative;z-index:1;"><tr>');
-  h.push('<td style="width:48px;vertical-align:middle;padding:0;"><img src="' + logoSekolah + '" style="width:42px;height:42px;object-fit:contain;background:#fff;padding:3px;border-radius:50%;display:block;"></td>');
+  h.push('<td style="width:44px;vertical-align:middle;padding:0;"><img src="' + logoSekolah + '" style="width:38px;height:38px;object-fit:contain;background:#fff;padding:3px;border-radius:50%;display:block;"></td>');
   h.push('<td style="vertical-align:middle;padding-left:8px;">');
-  h.push('<div style="font-size:10px;letter-spacing:0.5px;opacity:0.9;margin-bottom:2px;">' + judulKartu + '</div>');
-  h.push('<div style="font-size:14px;font-weight:bold;text-transform:uppercase;margin-bottom:1px;">' + namaSekolah + '</div>');
-  h.push('<div style="font-size:10px;opacity:0.85;">' + alamatSekolah + '</div>');
+  h.push('<div style="font-size:9.5px;letter-spacing:0.4px;opacity:0.9;margin-bottom:1px;">' + judulKartu + '</div>');
+  h.push('<div style="font-size:13px;font-weight:bold;text-transform:uppercase;margin-bottom:1px;line-height:1.15;">' + namaSekolah + '</div>');
+  h.push('<div style="font-size:9px;line-height:1.2;opacity:0.85;max-height:22px;overflow:hidden;">' + alamatSekolah + '</div>');
   h.push('</td></tr></table></div>');
-  h.push('<div style="text-align:center;padding:4px 12px 6px;border-bottom:1px solid #eee;">');
-  h.push('<div style="font-size:14px;font-weight:bold;color:#1565c0;letter-spacing:0.5px;text-transform:uppercase;">KARTU PESERTA UJIAN</div>');
+  h.push('<div style="text-align:center;padding:3px 10px 4px;border-bottom:1px solid #eee;">');
+  h.push('<div style="font-size:13.5px;font-weight:bold;color:#1565c0;letter-spacing:0.5px;text-transform:uppercase;">KARTU PESERTA UJIAN</div>');
   h.push('</div>');
-  h.push('<div style="padding:9px 12px 6px 12px;flex:1;display:flex;position:relative;overflow:hidden;">');
+  h.push('<div style="padding:7px 10px 5px 10px;flex:1;display:flex;align-items:center;position:relative;overflow:hidden;">');
   h.push('<div style="position:absolute;bottom:-15px;left:-15px;width:80px;height:80px;background:rgba(30,136,229,0.08);transform:rotate(45deg);"></div>');
   h.push('<div style="position:absolute;bottom:-25px;right:-30px;width:140px;height:140px;background:rgba(30,136,229,0.06);transform:rotate(30deg);"></div>');
-  h.push('<div style="width:74px;margin-right:10px;position:relative;z-index:1;">');
+  h.push('<div style="width:68px;margin-right:9px;position:relative;z-index:1;">');
   h.push('<div style="border:2px solid #1e88e5;border-radius:5px;padding:1px;background:#fff;">');
-  h.push('<img src="' + fotoSiswa + '" style="width:66px;height:82px;object-fit:cover;border-radius:3px;display:block;">');
+  h.push('<img src="' + fotoSiswa + '" style="width:60px;height:74px;object-fit:cover;border-radius:3px;display:block;">');
   h.push('</div></div>');
-  h.push('<div style="flex:1;padding-top:8px;position:relative;z-index:1;min-width:0;">');
-  h.push('<table style="width:100%;font-size:12px;line-height:1.3;border-collapse:collapse;table-layout:fixed;">');
-  h.push('<tr><td style="width:50px;white-space:nowrap;font-weight:bold;color:#1565c0;padding:4px 0;">Nama</td><td style="width:8px;padding:4px 0;">:</td><td style="padding:4px 0;border-bottom:1px solid #90caf9;font-weight:bold;word-break:break-word;">' + nama + '</td></tr>');
-  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:4px 0;">Kelas</td><td style="padding:4px 0;">:</td><td style="padding:4px 0;border-bottom:1px solid #90caf9;font-weight:bold;">' + kelasSiswa + '</td></tr>');
-  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:4px 0;">Ruang</td><td style="padding:4px 0;">:</td><td style="padding:4px 0;border-bottom:1px solid #90caf9;font-weight:bold;">' + ruangUjian + '</td></tr>');
+  h.push('<div style="flex:1;padding-top:5px;position:relative;z-index:1;min-width:0;">');
+  h.push('<table style="width:100%;font-size:11px;line-height:1.25;border-collapse:collapse;table-layout:fixed;">');
+  h.push('<tr><td style="width:50px;white-space:nowrap;font-weight:bold;color:#1565c0;padding:3px 0;">Nama</td><td style="width:8px;padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;font-weight:bold;word-break:break-word;">' + nama + '</td></tr>');
+  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Kelas</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;font-weight:bold;">' + kelasSiswa + '</td></tr>');
+  h.push('<tr><td style="font-weight:bold;color:#1565c0;padding:3px 0;">Ruang</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;border-bottom:1px solid #90caf9;font-weight:bold;">' + ruangUjian + '</td></tr>');
   h.push('</table>');
-  h.push('<div style="margin-top:8px;font-size:8px;color:#607d8b;line-height:1.4;">Kartu ini bersifat pribadi. Jangan dipinjamkan ke siswa lain.</div>');
+  h.push('<div style="margin-top:6px;font-size:7.5px;color:#607d8b;line-height:1.35;">Kartu ini bersifat pribadi. Jangan dipinjamkan ke siswa lain.</div>');
   h.push('</div></div>');
 
   // Strip bawah: hanya QR besar yang membawa link ujian + data akun siswa.
-  h.push('<div style="border-top:1px dashed #dcdcdc;padding:5px 12px 7px 12px;display:flex;align-items:center;gap:11px;background:#fafcff;">');
+  h.push('<div style="border-top:1px dashed #dcdcdc;padding:4px 10px 6px 10px;display:flex;align-items:center;gap:10px;background:#fafcff;">');
   h.push('<div style="flex:0 0 auto;line-height:0;">');
   if (qrUrl) {
     h.push('<div style="border:1px solid #b0bec5;padding:3px;background:#fff;border-radius:4px;display:inline-block;">');
-    h.push('<img src="' + qrUrl + '" alt="QR Kartu Peserta" style="width:110px;height:110px;display:block;">');
+    h.push('<img src="' + qrUrl + '" alt="QR Kartu Peserta" style="width:100px;height:100px;display:block;">');
     h.push('</div>');
   } else {
-    h.push('<div style="width:110px;height:110px;border:1px dashed #bbb;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:8px;color:#999;text-align:center;line-height:1.3;">Atur Link Ujian di menu Konfigurasi</div>');
+    h.push('<div style="width:100px;height:100px;border:1px dashed #bbb;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:8px;color:#999;text-align:center;line-height:1.3;">Atur Link Ujian di menu Konfigurasi</div>');
   }
   h.push('</div>');
   h.push('<div style="flex:1;min-width:0;">');
-  h.push('<div style="font-size:10.5px;font-weight:bold;color:#0d47a1;letter-spacing:0.4px;line-height:1.25;">SCAN QR UNTUK MASUK</div>');
-  h.push('<div style="font-size:8.5px;color:#37474f;line-height:1.45;margin-top:3px;">Pindai dengan kamera ponsel.<br>Username &amp; password <b>terisi otomatis</b>.<br>Tinggal masukkan <b>token ujian</b>.</div>');
+  h.push('<div style="font-size:10px;font-weight:bold;color:#0d47a1;letter-spacing:0.4px;line-height:1.25;">SCAN QR UNTUK MASUK</div>');
+  h.push('<div style="font-size:8px;color:#37474f;line-height:1.4;margin-top:2px;">Pindai dengan kamera ponsel.<br>Username &amp; password <b>terisi otomatis</b>.<br>Tinggal masukkan <b>token ujian</b>.</div>');
   h.push('</div>');
   h.push('</div>');
 
@@ -1920,7 +1920,8 @@ function eksekusiPrintWindow(htmlContent) {
             display: none !important; 
           }
           .grid-kartu {
-            gap: 5mm;
+            gap: 4mm;
+            grid-auto-rows: 8.6cm;
           }
         }
       </style>
