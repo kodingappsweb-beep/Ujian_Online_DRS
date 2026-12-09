@@ -299,7 +299,7 @@
               <div id="info-filter-user" class="small text-muted mb-2"></div>
               <div class="table-responsive">
                 <table class="table table-bordered table-striped align-middle">
-                  <thead class="table-success"><tr><th>Foto</th><th>Username</th><th>Nama</th><th>Role</th><th>Kelas/Tugas</th><th>Ruang</th><th>Aksi</th></tr></thead>
+                  <thead class="table-success"><tr><th style="width:52px;" class="text-center">No</th><th>Foto</th><th>Username</th><th>Nama</th><th>Role</th><th>Kelas/Tugas</th><th>Ruang</th><th>Aksi</th></tr></thead>
                   <tbody id="tabel-user-data"></tbody>
                 </table>
               </div>
@@ -529,10 +529,10 @@
             <div class="table-responsive bg-white p-3 rounded shadow-sm">
               <table class="table table-striped table-hover align-middle mb-0" id="tabel-hasil-ujian">
                 <thead class="table-dark">
-                  <tr><th>Nama Siswa</th><th>Kelas</th><th>Mapel</th><th>Benar/Total</th><th>Nilai</th><th>Status Keamanan</th></tr>
+                  <tr><th style="width:56px;" class="text-center">No</th><th>Nama Siswa</th><th>Kelas</th><th>Mapel</th><th>Benar/Total</th><th>Nilai</th><th>Status Keamanan</th></tr>
                 </thead>
                 <tbody id="tabel-hasil-body">
-                  <tr><td colspan="6" class="text-center text-muted">Sedang memuat data hasil...</td></tr>
+                  <tr><td colspan="7" class="text-center text-muted">Sedang memuat data hasil...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -666,7 +666,7 @@
 //    mis. "https://script.google.com/macros/s/ABC123def/exec".
 //    Semua panggilan otomatis lewat fetch POST ke endpoint doPost Code.gs.
 // ============================================================
-const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyO9UR3F8NmJSLzRTcazlsI_aT5XbDXMuRymj6-GNVSq_LpABoKFPdCq_8sUn8nTuQA3Q/exec";
+const GAS_WEB_APP_URL = "";
 
 // Shim: meniru google.script.run (withSuccessHandler/withFailureHandler)
 // di atas fetch supaya kode lama tidak perlu diubah saat di-host statis.
@@ -1563,13 +1563,16 @@ function unggahGambarOpsiLalu(payload, onSelesai, onGagal) {
     function renderUserList() {
       const baris = daftarUserTersaring();
       let html = "";
+      let nomor = 0;
       baris.forEach(function (entri) {
         const u = entri.user;
         const index = entri.index;
+        nomor++;
         let spesifik = u[2] === "Siswa" ? u[4] : u[5];
         let ruangSiswa = (u[2] === "Siswa" && u[7]) ? u[7] : "-";
         let fotoSrc = normalisasiLinkGambar(u[6]) || 'https://picsum.photos/40';
         html += `<tr>
+          <td class="text-center text-muted">${nomor}</td>
           <td><img src="${escHtml(fotoSrc)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid #ccc;" onerror="this.src='https://picsum.photos/40';"></td>
           <td><code>${escHtml(u[0])}</code></td>
           <td><b>${escHtml(u[1])}</b></td>
@@ -1586,7 +1589,7 @@ function unggahGambarOpsiLalu(payload, onSelesai, onGagal) {
         </tr>`;
       });
       if (!html) {
-        html = '<tr><td colspan="7" class="text-center text-muted">Tidak ada user yang cocok dengan filter.</td></tr>';
+        html = '<tr><td colspan="8" class="text-center text-muted">Tidak ada user yang cocok dengan filter.</td></tr>';
       }
       document.getElementById("tabel-user-data").innerHTML = html;
 
@@ -3841,12 +3844,12 @@ function muatHasilUjian() {
   var tbody = document.getElementById('tabel-hasil-body');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Mengambil data dari server...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Mengambil data dari server...</td></tr>';
 
   google.script.run.withSuccessHandler(function(data) {
     if (!data || data.length === 0) {
       dataHasilGlobal = [];
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Belum ada data hasil ujian.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Belum ada data hasil ujian.</td></tr>';
       return;
     }
 
@@ -3860,7 +3863,7 @@ function muatHasilUjian() {
     renderTabelHasil(dataHasilGlobal);
 
   }).withFailureHandler(function(err) {
-    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Gagal mengambil data: ' + err.message + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Gagal mengambil data: ' + err.message + '</td></tr>';
   }).getHasilUjian();
 }
 
@@ -3908,17 +3911,26 @@ function terapkanFilterHasil() {
 }
 
 // 4. FUNGSI RENDER HASIL FILTER KE TABEL HTML
+// Urutan baris: nama siswa A-Z (lalu mapel A-Z), dengan kolom nomor urut.
 function renderTabelHasil(data) {
   const tbody = document.getElementById("tabel-hasil-body");
   if (!tbody) return;
 
   if (!data || data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Data tidak ditemukan.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">Data tidak ditemukan.</td></tr>`;
     return;
   }
 
+  const daftar = data.slice().sort(function (a, b) {
+    var selisih = String(a.nama || "").localeCompare(String(b.nama || ""), "id",
+      { sensitivity: "base", numeric: true });
+    if (selisih !== 0) return selisih;
+    return String(a.mapel || "").localeCompare(String(b.mapel || ""), "id",
+      { sensitivity: "base", numeric: true });
+  });
+
   let html = "";
-  data.forEach(item => {
+  daftar.forEach((item, i) => {
     // Deteksi total soal secara otomatis dari item.total atau jumlah jawaban
     let totalSoal = item.total || item.totalSoal || 0;
     if (!totalSoal && item.jawaban) {
@@ -3929,6 +3941,7 @@ function renderTabelHasil(data) {
 
     html += `
       <tr>
+        <td class="text-center text-muted">${i + 1}</td>
         <td class="fw-bold">${item.nama || '-'}</td>
         <td>${item.kelas || '-'}</td>
         <td><span class="badge bg-secondary">${item.mapel || '-'}</span></td>
@@ -3960,6 +3973,19 @@ function downloadHasilExcel() {
   if (dataExport.length === 0) {
     return alert("Tidak ada data hasil ujian yang dapat diunduh!");
   }
+
+  // Urutkan hasil unduhan berdasarkan nama siswa A-Z (lalu kelas & mapel A-Z
+  // bila namanya sama), agar isi Excel rapi dan mudah dicocokkan.
+  dataExport.sort(function (a, b) {
+    var selisih = String(a.nama || "").localeCompare(String(b.nama || ""), "id",
+      { sensitivity: "base", numeric: true });
+    if (selisih !== 0) return selisih;
+    selisih = String(a.kelas || "").localeCompare(String(b.kelas || ""), "id",
+      { sensitivity: "base", numeric: true });
+    if (selisih !== 0) return selisih;
+    return String(a.mapel || "").localeCompare(String(b.mapel || ""), "id",
+      { sensitivity: "base", numeric: true });
+  });
 
   // Parser khusus memecah format string "1: B, 2: A, 3: C" menjadi Objek {1: "B", 2: "A", 3: "C"}
   function parseFormatJawaban(str) {
